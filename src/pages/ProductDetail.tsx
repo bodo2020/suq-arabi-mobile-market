@@ -8,7 +8,7 @@ import { prefersReducedProductMotion } from '@/lib/productSheetMotion';
 import ProductSwipePeek from '@/components/product/ProductSwipePeek';
 import { productCardImage } from '@/lib/productCardImage';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { Check, ImageIcon, Minus, Package, Plus, Scale, Share2, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Bell, BellRing, Check, ImageIcon, Loader2, Minus, Package, Plus, Scale, Share2, ShoppingCart, Trash2, X } from 'lucide-react';
 import { SHEET_GALLERY, SHEET_IMAGE, SHEET_ROUND_BUTTON } from '@/components/product/productSheetLayout';
 import TopNavBar from '@/components/layout/TopNavBar';
 import MainLayout from '@/components/layout/MainLayout';
@@ -30,6 +30,7 @@ import { formatWeightAmount, hasBulkPurchase, isWeightedProduct, productUnitPric
 import '@/components/ui/product-badges.css';
 import { useIsBestSeller } from '@/hooks/useBestSellers';
 import { useProductSoldTier } from '@/hooks/useProductSoldTier';
+import { useBackInStockReminder } from '@/services/backInStockReminders';
 
 const ProductSuggestions = React.lazy(() => import('@/components/product/ProductSuggestions'));
 
@@ -554,6 +555,9 @@ const ProductDetail = () => {
     : 0;
   const unavailable = isPreviewOnly || (bulkMode ? maxBulkQuantity <= 0 : weighted ? maxWeight <= 0 : maxRegularQuantity <= 0);
   const limitedStock = !weighted && !unavailable && (bulkMode ? maxBulkQuantity : maxRegularQuantity) <= 5;
+  // Out of stock (not just still loading): no price, a "tell me when it's back" button instead of buying.
+  const outOfStock = unavailable && !isPreviewOnly;
+  const reminder = useBackInStockReminder(product?.id || '', favoriteVariantId, outOfStock && Boolean(product));
   const stockLeft = bulkMode ? maxBulkQuantity : maxRegularQuantity;
 
   useEffect(() => {
@@ -971,6 +975,14 @@ const ProductDetail = () => {
     </div>
   );
 
+  const reminderControl = (
+    <Button type="button" variant="outline" disabled={reminder.pending} onClick={() => void reminder.toggle()} aria-pressed={reminder.active}
+      className={`h-14 w-full rounded-2xl text-base font-black ${reminder.active ? 'border-emerald-200 bg-emerald-50 text-[#005931]' : 'border-slate-200 text-slate-800'}`}>
+      {reminder.pending ? <Loader2 size={18} className="ml-2 animate-spin" /> : reminder.active ? <BellRing size={18} className="ml-2" /> : <Bell size={18} className="ml-2" />}
+      {reminder.active ? 'هنبلغك أول ما يتوفر' : 'غير متوفر · أعلمني لما يتوفر'}
+    </Button>
+  );
+
   const weightedPurchaseControl = (
     <div className="space-y-3">
       {weightedCartItem ? (
@@ -1182,7 +1194,7 @@ const ProductDetail = () => {
                 {isPreviewOnly ? (
                   <span className="pd-chip pd-chip--muted">{loadError ? 'تعذر تحميل التفاصيل — تقدر تكمّل التقليب' : 'جاري تحديث بيانات المنتج'}</span>
                 ) : unavailable ? (
-                  <span className="pd-chip pd-chip--muted">خلص دلوقتي</span>
+                  <span className="pd-chip pd-chip--muted">غير متوفر</span>
                 ) : limitedStock ? (
                   <span className="pd-chip pd-chip--low">فاضل {money(stockLeft)} بس، الحق اطلب</span>
                 ) : (
@@ -1196,11 +1208,15 @@ const ProductDetail = () => {
               <h1 className="text-[21px] font-black leading-[1.45] text-slate-950">{displayName}</h1>
               <p className="mt-1 text-xs font-medium text-slate-500">{weighted ? 'يباع بالوزن · ' : ''}{unitDescription}</p>
               <div className="mt-4 border-t border-slate-100 pt-4">
-                <div className="flex items-end gap-1.5">
-                  <strong className="text-[31px] font-black leading-none tracking-tight text-[#005931]">{isPreviewOnly ? pendingPreview?.price || '—' : money(displayPrice)}</strong>
-                  <span className="pb-0.5 text-sm font-black text-[#cf9700]">ج.م</span>
-                </div>
-                {discount > 0 && !isPreviewOnly && (
+                {outOfStock ? (
+                  <strong className="text-2xl font-black leading-none text-slate-500">غير متوفر</strong>
+                ) : (
+                  <div className="flex items-end gap-1.5">
+                    <strong className="text-[31px] font-black leading-none tracking-tight text-[#005931]">{isPreviewOnly ? pendingPreview?.price || '—' : money(displayPrice)}</strong>
+                    <span className="pb-0.5 text-sm font-black text-[#cf9700]">ج.م</span>
+                  </div>
+                )}
+                {discount > 0 && !unavailable && (
                   <div className="pd-offer">
                     <span>بدل <del>{money(weighted ? originalWeightedPrice : regularPrice)} ج.م</del></span>
                     <span className="pb-save">هتوفّر {money((weighted ? originalWeightedPrice : regularPrice) - displayPrice)} ج.م</span>
@@ -1217,11 +1233,11 @@ const ProductDetail = () => {
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
                   <button type="button" onClick={openRegular} aria-pressed={!bulkMode}
                     className={`rounded-xl px-2 py-3 text-xs font-bold ${!bulkMode ? 'bg-white text-[#005931] shadow-sm' : 'text-slate-600'}`}>
-                    قطاعي · {money(unitPrice)} ج.م
+                    قطاعي{outOfStock ? '' : ` · ${money(unitPrice)} ج.م`}
                   </button>
                   <button type="button" onClick={openBulk} aria-pressed={bulkMode}
                     className={`rounded-xl px-2 py-3 text-xs font-bold ${bulkMode ? 'bg-white text-[#005931] shadow-sm' : 'text-slate-600'}`}>
-                    {bulkUnitType} · {money(Number(product.bulk_price || 0))} ج.م
+                    {bulkUnitType}{outOfStock ? '' : ` · ${money(Number(product.bulk_price || 0))} ج.م`}
                   </button>
                 </div>
               )}
@@ -1251,7 +1267,7 @@ const ProductDetail = () => {
             )}
           </div>
           <footer className="shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-            {showSkeleton ? <div className="skeleton-shimmer h-12 rounded-2xl" /> : weighted ? weightedPurchaseControl : piecePurchaseControl}
+            {showSkeleton ? <div className="skeleton-shimmer h-12 rounded-2xl" /> : outOfStock ? reminderControl : weighted ? weightedPurchaseControl : piecePurchaseControl}
           </footer>
         </section>
       </div>
@@ -1313,7 +1329,7 @@ const ProductDetail = () => {
           <section className="rounded-[28px] bg-white p-5 shadow-[0_10px_35px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.035] sm:p-7 md:sticky md:top-[calc(var(--top-nav-height,68px)+16px)]">
             <div className="pd-chips">
               {unavailable ? (
-                <span className="pd-chip pd-chip--muted">خلص دلوقتي</span>
+                <span className="pd-chip pd-chip--muted">غير متوفر</span>
               ) : limitedStock ? (
                 <span className="pd-chip pd-chip--low">فاضل {money(stockLeft)} بس، الحق اطلب</span>
               ) : (
@@ -1333,22 +1349,26 @@ const ProductDetail = () => {
               <div className="mt-5 grid grid-cols-2 gap-2 rounded-2xl bg-[#f6f8f7] p-1.5">
                 <button type="button" onClick={openRegular} className={`rounded-xl px-3 py-3 text-right transition ${!bulkMode ? 'bg-white shadow-sm ring-1 ring-black/[0.04]' : 'text-slate-500'}`}>
                   <span className="block text-xs font-semibold">قطاعي</span>
-                  <strong className={`mt-0.5 block text-sm ${!bulkMode ? 'text-[#005931]' : 'text-slate-700'}`}>{money(unitPrice)} ج.م</strong>
+                  {!outOfStock && <strong className={`mt-0.5 block text-sm ${!bulkMode ? 'text-[#005931]' : 'text-slate-700'}`}>{money(unitPrice)} ج.م</strong>}
                 </button>
                 <button type="button" onClick={openBulk} className={`rounded-xl px-3 py-3 text-right transition ${bulkMode ? 'bg-white shadow-sm ring-1 ring-black/[0.04]' : 'text-slate-500'}`}>
                   <span className="block text-xs font-semibold">{bulkUnitType}</span>
-                  <strong className={`mt-0.5 block text-sm ${bulkMode ? 'text-[#005931]' : 'text-slate-700'}`}>{money(Number(product.bulk_price || 0))} ج.م</strong>
+                  {!outOfStock && <strong className={`mt-0.5 block text-sm ${bulkMode ? 'text-[#005931]' : 'text-slate-700'}`}>{money(Number(product.bulk_price || 0))} ج.م</strong>}
                 </button>
               </div>
             )}
 
             <div className="mt-5 border-y border-slate-100 py-5">
-              <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
-                <strong className="text-4xl font-black tracking-tight text-[#005931]">{money(displayPrice)}</strong>
-                <span className="pb-1 text-sm font-black text-[#cf9700]">ج.م</span>
-                {weighted && <span className="pb-1 text-xs font-bold text-slate-500">/ {formatWeightAmount(currentWeight)}</span>}
-              </div>
-              {discount > 0 && (
+              {outOfStock ? (
+                <strong className="text-3xl font-black tracking-tight text-slate-500">غير متوفر</strong>
+              ) : (
+                <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
+                  <strong className="text-4xl font-black tracking-tight text-[#005931]">{money(displayPrice)}</strong>
+                  <span className="pb-1 text-sm font-black text-[#cf9700]">ج.م</span>
+                  {weighted && <span className="pb-1 text-xs font-bold text-slate-500">/ {formatWeightAmount(currentWeight)}</span>}
+                </div>
+              )}
+              {discount > 0 && !outOfStock && (
                 <div className="pd-offer">
                   <span>بدل <del>{money(weighted ? originalWeightedPrice : regularPrice)} ج.م</del></span>
                   <span className="pb-save">هتوفّر {money((weighted ? originalWeightedPrice : regularPrice) - displayPrice)} ج.م</span>
@@ -1358,7 +1378,7 @@ const ProductDetail = () => {
             </div>
 
             <div className="mt-5 hidden md:block">
-              {weighted ? weightedPurchaseControl : piecePurchaseControl}
+              {outOfStock ? reminderControl : weighted ? weightedPurchaseControl : piecePurchaseControl}
               {activeCartItem && <button type="button" onClick={() => navigate('/cart')} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50 text-sm font-bold text-[#005931]"><ShoppingCart size={17} />مراجعة الشنطة</button>}
             </div>
           </section>
@@ -1378,7 +1398,7 @@ const ProductDetail = () => {
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-2xl bg-[#f7f8f7] p-3"><span className="block text-xs text-slate-400">طريقة البيع</span><strong className="mt-1 block text-slate-800">{weighted ? 'بالوزن' : bulkMode ? bulkUnitType : 'بالقطعة'}</strong></div>
                   <div className="rounded-2xl bg-[#f7f8f7] p-3"><span className="block text-xs text-slate-400">الوحدة</span><strong className="mt-1 block text-slate-800">{unitDescription}</strong></div>
-                  {bulkAvailable && <div className="col-span-2 rounded-2xl bg-emerald-50 p-3"><span className="block text-xs text-emerald-700">الجملة متاحة</span><strong className="mt-1 block text-[#005931]">{bulkUnitType} = {packNumber} قطعة · {money(Number(product.bulk_price || 0))} ج.م</strong></div>}
+                  {bulkAvailable && <div className="col-span-2 rounded-2xl bg-emerald-50 p-3"><span className="block text-xs text-emerald-700">الجملة متاحة</span><strong className="mt-1 block text-[#005931]">{bulkUnitType} = {packNumber} قطعة{outOfStock ? '' : ` · ${money(Number(product.bulk_price || 0))} ج.م`}</strong></div>}
                 </div>
               </AccordionContent>
             </AccordionItem>

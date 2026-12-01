@@ -14,6 +14,7 @@ import WeightSelector from './LazyWeightSelector';
 import SmartImage from './SmartImage';
 import { productCardImage } from '@/lib/productCardImage';
 import { useIsBestSeller } from '@/hooks/useBestSellers';
+import { useBackInStockReminder } from '@/services/backInStockReminders';
 import './product-badges.css';
 
 // Warm the lazily loaded detail page once the catalog is on screen, instead
@@ -30,9 +31,6 @@ interface ProductCardProps {
   product: Product & { displayType?: 'regular' | 'bulk'; variantKey?: string };
   hideIfUnavailable?: boolean;
   showBulkQuantity?: boolean;
-  showRestockReminder?: boolean;
-  restockReminderActive?: boolean;
-  onRestockReminderToggle?: (nextActive: boolean) => Promise<void> | void;
 }
 
 // Branded stand-in for products without a photo (instead of a grey box).
@@ -44,14 +42,10 @@ const ProductCard: React.FC<ProductCardProps> = ({
   product,
   hideIfUnavailable = false,
   showBulkQuantity = false,
-  showRestockReminder = false,
-  restockReminderActive = false,
-  onRestockReminderToggle,
 }) => {
   const { items, addToCart, updateQuantity, removeFromCart, isInitialized } = useCart();
   const [weightOpen, setWeightOpen] = useState(false);
   const queryClient = useQueryClient();
-  const [reminderPending, setReminderPending] = useState(false);
   const cardRef = React.useRef<HTMLElement>(null);
 
   const weighted = isWeightedProduct(product);
@@ -81,6 +75,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
     ? (String((product as Product & { bulk_variant_type?: string | null }).bulk_variant_type || '').trim() || 'جملة')
     : '';
   const variantId = bulk ? product.bulk_variant_id || null : null;
+  const reminder = useBackInStockReminder(product.id, variantId, unavailable);
   const storeQuery = product.commerce_source === 'marketplace' && product.marketplace_branch_id
     ? `store=${encodeURIComponent(product.marketplace_branch_id)}`
     : '';
@@ -195,16 +190,6 @@ const ProductCard: React.FC<ProductCardProps> = ({
       return;
     }
     updateQuantity(product.id, Math.max(1, selectedWeight - weightStep), false, listingId);
-  };
-
-  const toggleRestockReminder = async () => {
-    if (!onRestockReminderToggle || reminderPending) return;
-    setReminderPending(true);
-    try {
-      await onRestockReminderToggle(!restockReminderActive);
-    } finally {
-      setReminderPending(false);
-    }
   };
 
   const rawUnit = String(product.unit_of_measure || '').trim();
@@ -322,11 +307,15 @@ const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       <div className="mt-auto pt-1.5 sm:pt-2.5">
-        <div className="flex items-baseline gap-1">
-          <strong className="text-[17px] font-black leading-none tracking-tight tabular-nums text-[#005931] sm:text-[21px]">{money(price)}</strong>
-          <span className="text-[9px] font-bold text-[#cf9700] sm:text-[11px]">ج.م</span>
-        </div>
-        {discount > 0 && (
+        {unavailable ? (
+          <p className="text-[13px] font-black leading-none text-slate-500 sm:text-base">غير متوفر</p>
+        ) : (
+          <div className="flex items-baseline gap-1">
+            <strong className="text-[17px] font-black leading-none tracking-tight tabular-nums text-[#005931] sm:text-[21px]">{money(price)}</strong>
+            <span className="text-[9px] font-bold text-[#cf9700] sm:text-[11px]">ج.م</span>
+          </div>
+        )}
+        {discount > 0 && !unavailable && (
           <div className="mt-0.5 flex flex-wrap items-center gap-1 sm:mt-1">
             <del className="text-[9px] font-medium text-slate-400 sm:text-xs">{money(regularPrice)}</del>
             <span className="pb-save">وفّر {money(regularPrice - price)}</span>
@@ -338,20 +327,16 @@ const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {unavailable && (
-          showRestockReminder ? (
-            <button
-              type="button"
-              onClick={() => void toggleRestockReminder()}
-              disabled={reminderPending || !onRestockReminderToggle}
-              className={`mt-1.5 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-[9px] font-black transition sm:mt-2 sm:min-h-10 sm:text-xs ${restockReminderActive ? 'border-emerald-200 bg-emerald-50 text-[#005931]' : 'border-slate-200 bg-slate-50 text-slate-700'} disabled:opacity-60`}
-              aria-pressed={restockReminderActive}
-            >
-              {reminderPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : restockReminderActive ? <BellRing className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
-              <span>{restockReminderActive ? 'التذكير مفعّل' : 'نبّهني عند التوفر'}</span>
-            </button>
-          ) : (
-            <div className="mt-1.5 flex h-7 items-center justify-center rounded-lg bg-slate-100 text-[9px] font-bold text-slate-500 sm:mt-2 sm:h-9 sm:rounded-xl sm:text-xs">غير متاح</div>
-          )
+          <button
+            type="button"
+            onClick={() => void reminder.toggle()}
+            disabled={reminder.pending}
+            className={`mt-1.5 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border px-2 text-[9px] font-black transition sm:mt-2 sm:min-h-10 sm:text-xs ${reminder.active ? 'border-emerald-200 bg-emerald-50 text-[#005931]' : 'border-slate-200 bg-slate-50 text-slate-700'} disabled:opacity-60`}
+            aria-pressed={reminder.active}
+          >
+            {reminder.pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : reminder.active ? <BellRing className="h-3.5 w-3.5" /> : <Bell className="h-3.5 w-3.5" />}
+            <span>{reminder.active ? 'هنبلغك لما يتوفر' : 'أعلمني لما يتوفر'}</span>
+          </button>
         )}
       </div>
 

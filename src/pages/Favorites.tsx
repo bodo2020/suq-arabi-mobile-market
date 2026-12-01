@@ -11,13 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getCurrentDeliveryBranchId, type Product } from '@/lib/supabase';
 import { getFavoriteProductsByIds } from '@/lib/branchProductIds';
 import { useFavorites } from '@/hooks/useFavorites';
-import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
-import {
-  backInStockReminderKey,
-  getMyBackInStockReminders,
-  setBackInStockReminder,
-} from '@/services/backInStockReminders';
 import {
   DisplayProduct,
   displayProductName,
@@ -36,15 +30,12 @@ const favoriteRowKey = (row: FavoriteRow) => row.variant_id
 
 const Favorites = () => {
   const navigate = useNavigate();
-  const { toast } = useToast();
   const [favorites, setFavorites] = useState<DisplayProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const { user, customerId, favoritesLoaded, favoritesVersion } = useFavorites();
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
-  const [deliveryBranchId, setDeliveryBranchId] = useState<string | null>(null);
-  const [reminderKeys, setReminderKeys] = useState<Set<string>>(() => new Set());
   const requestVersion = useRef(0);
   const currentCustomer = useRef(customerId);
   currentCustomer.current = customerId;
@@ -56,7 +47,6 @@ const Favorites = () => {
   useEffect(() => {
     requestVersion.current += 1;
     setFavorites([]);
-    setReminderKeys(new Set());
     setError(false);
     if (customerId && favoritesLoaded) void fetchFavorites(customerId);
     else if (favoritesLoaded) {
@@ -84,10 +74,7 @@ const Favorites = () => {
         new Map(rows.map(row => [favoriteRowKey(row), row])).values(),
       );
       const productIds = [...new Set(uniqueRows.map(favorite => favorite.product_id))];
-      const [productsData, reminders] = await Promise.all([
-        getFavoriteProductsByIds(productIds),
-        getMyBackInStockReminders(branchId),
-      ]);
+      const productsData = await getFavoriteProductsByIds(productIds);
       const byId = new Map(productsData.map(product => [product.id, product]));
 
       const ordered = uniqueRows.map(row => {
@@ -111,55 +98,13 @@ const Favorites = () => {
       }).filter(Boolean) as DisplayProduct[];
 
       if (currentCustomer.current === id && requestVersion.current === version) {
-        setDeliveryBranchId(branchId);
         setFavorites(ordered);
-        setReminderKeys(new Set(reminders.map(reminder => backInStockReminderKey(reminder.product_id, reminder.variant_id))));
       }
     } catch (loadError) {
       console.error('Error loading branch favorites:', loadError);
       if (requestVersion.current === version) setError(true);
     } finally {
       if (currentCustomer.current === id && requestVersion.current === version) setLoading(false);
-    }
-  };
-
-  const toggleRestockReminder = async (product: DisplayProduct, nextActive: boolean) => {
-    if (!deliveryBranchId) {
-      toast({ title: 'اختار عنوان التوصيل', description: 'لازم نعرف فرعك علشان نبلغك وقت توفر المنتج.' });
-      return;
-    }
-
-    const variantId = product.displayType === 'bulk' ? product.bulk_variant_id || null : null;
-    const key = backInStockReminderKey(product.id, variantId);
-
-    try {
-      const result = await setBackInStockReminder({
-        productId: product.id,
-        variantId,
-        deliveryBranchId,
-        enabled: nextActive,
-      });
-
-      setReminderKeys(current => {
-        const next = new Set(current);
-        if (result.active) next.add(key);
-        else next.delete(key);
-        return next;
-      });
-
-      if (result.available) {
-        toast({ title: 'المنتج متوفر دلوقتي', description: 'حدّثنا المفضلة علشان تقدر تضيفه للشنطة.' });
-        setRetry(value => value + 1);
-        return;
-      }
-
-      toast(nextActive
-        ? { title: 'التذكير اتفعل', description: 'هنبلغك أول ما المنتج يرجع متوفر في فرعك.' }
-        : { title: 'التذكير اتلغى', description: 'مش هنبعت تنبيه توفر للمنتج ده.' });
-    } catch (reminderError) {
-      console.error('Unable to update back-in-stock reminder:', reminderError);
-      toast({ title: 'تعذر تحديث التذكير', description: 'حاول مرة تانية.', variant: 'destructive' });
-      throw reminderError;
     }
   };
 
@@ -199,19 +144,7 @@ const Favorites = () => {
           <div className="rounded-3xl bg-white p-8 text-center"><h2 className="text-lg font-bold">مفيش منتجات مطابقة</h2><p className="my-3 text-gray-500">جرّب كلمة بحث مختلفة.</p><Button variant="outline" onClick={() => setQuery('')}>مسح البحث</Button></div>
         ) : favorites.length > 0 ? (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">
-            {visible.map(product => {
-              const variantId = product.displayType === 'bulk' ? product.bulk_variant_id || null : null;
-              const reminderKey = backInStockReminderKey(product.id, variantId);
-              return (
-                <ProductCard
-                  key={productCardKey(product)}
-                  product={product}
-                  showRestockReminder
-                  restockReminderActive={reminderKeys.has(reminderKey)}
-                  onRestockReminderToggle={nextActive => toggleRestockReminder(product, nextActive)}
-                />
-              );
-            })}
+            {visible.map(product => <ProductCard key={productCardKey(product)} product={product} />)}
           </div>
         ) : (
           <div className="brand-favorites-empty mx-auto flex max-w-md flex-col items-center justify-center rounded-3xl border border-emerald-100 bg-white px-6 py-12 text-center">

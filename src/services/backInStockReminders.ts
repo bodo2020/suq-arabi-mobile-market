@@ -1,4 +1,8 @@
-import { supabase } from '@/lib/supabase';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase, getCurrentDeliveryBranchId } from '@/lib/supabase';
+import { appNavigate } from '@/lib/appNavigation';
+import { useToast } from '@/hooks/use-toast';
 
 export type BackInStockReminderRow = {
   id: string;
@@ -39,4 +43,61 @@ export async function setBackInStockReminder(input: {
   });
   if (error) throw error;
   return (data || { active: false, available: false }) as BackInStockReminderResult;
+}
+
+const remindersQueryKey = ['back-in-stock-reminders'] as const;
+
+/**
+ * Reminder state and toggle for one product card or detail page. One shared request per branch for all cards, and only
+ * once some unavailable product asks (enabled). Signed-out customers are sent to sign in.
+ */
+export function useBackInStockReminder(productId: string, variantId: string | null, enabled: boolean) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [pending, setPending] = useState(false);
+  const { data } = useQuery({
+    queryKey: remindersQueryKey,
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const branchId = session.session ? await getCurrentDeliveryBranchId() : null;
+      const rows = branchId ? await getMyBackInStockReminders(branchId) : [];
+      return { branchId, keys: new Set(rows.map(r => backInStockReminderKey(r.product_id, r.variant_id))) };
+    },
+  });
+  const key = backInStockReminderKey(productId, variantId);
+  const active = Boolean(data?.keys.has(key));
+
+  const toggle = async () => {
+    if (pending) return;
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) { appNavigate('/phone-login'); return; }
+    const branchId = data?.branchId || await getCurrentDeliveryBranchId();
+    if (!branchId) {
+      toast({ title: 'اختار عنوان التوصيل', description: 'لازم نعرف فرعك علشان نبلغك وقت توفر المنتج.' });
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await setBackInStockReminder({ productId, variantId, deliveryBranchId: branchId, enabled: !active });
+      queryClient.setQueryData(remindersQueryKey, (old: typeof data) => {
+        const keys = new Set(old?.keys);
+        if (result.active) keys.add(key); else keys.delete(key);
+        return { branchId, keys };
+      });
+      toast(result.available
+        ? { title: 'المنتج متوفر دلوقتي', description: 'حدّث الصفحة وضيفه للشنطة.' }
+        : result.active
+          ? { title: 'التذكير اتفعل', description: 'هنبلغك أول ما المنتج يرجع متوفر في فرعك.' }
+          : { title: 'التذكير اتلغى', description: 'مش هنبعت تنبيه توفر للمنتج ده.' });
+    } catch (error) {
+      console.error('Unable to update back-in-stock reminder:', error);
+      toast({ title: 'معرفناش نحفظ التذكير', description: 'جرّب تاني بعد شوية.', variant: 'destructive' });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return { active, pending, toggle };
 }
