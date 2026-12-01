@@ -1,12 +1,16 @@
 /**
- * Category pages from the CDN (public bucket catalog-cdn, published by the publish-catalog edge function).
- * <branch>/manifest.json (cached 60 s) names the current version; <branch>/<version>/<page>.json holds the same rows
- * the catalog API returns for that page (newest first), so any smaller limit is a prefix of it.
- * Returns null whenever the CDN cannot answer exactly (partner stores near the address, unknown page, limit too big,
- * network error): the caller then uses the API as before.
+ * Category pages from the CDN (bucket catalog-cdn, published by the publish-catalog edge function).
+ * The manifest (get_catalog_cdn_manifest_v1, kept 60 s) names the current random version folder;
+ * <branch>/<version>/<page>.json holds the same rows the catalog API returns for that page (newest first), so any
+ * smaller limit is a prefix of it.
+ * Returns null whenever the CDN cannot answer exactly (signed out, stale manifest, partner stores near the address,
+ * unknown page, limit too big, network error): the caller then uses the API as before.
  */
+import { supabase } from '@/integrations/supabase/client';
+
 const BASE = "https://qzvpayjaadbmpayeglon.supabase.co/storage/v1/object/public/catalog-cdn";
 const MANIFEST_TTL_MS = 60_000;
+const STALE_MS = 10 * 60_000;
 const TIMEOUT_MS = 6_000;
 
 type Manifest = { version: string; partners: boolean; pages: string[]; limits: { all: number; category: number } };
@@ -20,9 +24,14 @@ async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+// The manifest comes from the database (signed-in customers only); its random folder names are what keeps the files private.
+// A manifest whose publisher has not checked in for 10 minutes may hold old prices, so the API answers instead.
 async function loadManifest(branchId: string): Promise<Manifest | null> {
   if (manifestCache?.branchId === branchId && Date.now() - manifestCache.at < MANIFEST_TTL_MS) return manifestCache.manifest;
-  const manifest = await getJson<Manifest>(`${BASE}/${branchId}/manifest.json`).catch(() => null);
+  const { data } = await (supabase as any).rpc('get_catalog_cdn_manifest_v1', { p_branch_id: branchId })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS)).then((r: { data: unknown }) => r, () => ({ data: null }));
+  const fresh = data && Date.now() - new Date((data as { checked_at?: string }).checked_at || 0).getTime() < STALE_MS;
+  const manifest = fresh ? data as Manifest : null;
   manifestCache = { branchId, at: Date.now(), manifest };
   return manifest;
 }
@@ -50,7 +59,7 @@ export async function cdnCatalogPage<T>(branchId: string, mainCategoryId: string
 
 /* ---------- Home screen from the CDN ---------- */
 
-/** <branch>/home/<hash>.json: home sections (both A/B variants), banners, categories and best sellers. */
+/** <branch>/home/<random name>.json: home sections (both A/B variants), banners, categories and best sellers. */
 export type CdnHome = {
   personalized: boolean;
   page: { id: string; name: string; version: number; published_at: string | null; segments: string[]; sections: CdnHomeSection[] } | null;
