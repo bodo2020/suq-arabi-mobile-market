@@ -6,6 +6,7 @@ import { readProductBrowseState } from '@/lib/productBrowsing';
 import { prepareProductBrowseImages } from '@/lib/productImagePipeline';
 import { prefersReducedProductMotion } from '@/lib/productSheetMotion';
 import ProductSwipePeek from '@/components/product/ProductSwipePeek';
+import CompanyLink from '@/components/product/CompanyLink';
 import { productCardImage } from '@/lib/productCardImage';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Bell, BellRing, Check, ImageIcon, Loader2, Minus, Package, Plus, Scale, Share2, ShoppingCart, Trash2, X } from 'lucide-react';
@@ -1207,6 +1208,7 @@ const ProductDetail = () => {
               </div>
               <h1 className="text-[21px] font-black leading-[1.45] text-slate-950">{displayName}</h1>
               <p className="mt-1 text-xs font-medium text-slate-500">{weighted ? 'يباع بالوزن · ' : ''}{unitDescription}</p>
+              {company && <CompanyLink company={company} onOpen={() => navigate(`/company/${company.id}`)} className="mt-3" />}
               <div className="mt-4 border-t border-slate-100 pt-4">
                 {outOfStock ? (
                   <strong className="text-2xl font-black leading-none text-slate-500">غير متوفر</strong>
@@ -1374,7 +1376,7 @@ const ProductDetail = () => {
                   <span className="pb-save">هتوفّر {money((weighted ? originalWeightedPrice : regularPrice) - displayPrice)} ج.م</span>
                 </div>
               )}
-              {company && <button type="button" onClick={() => navigate(`/company/${company.id}`)} className="mt-3 text-sm font-bold text-[#005931] underline decoration-emerald-200 underline-offset-4">منتجات {company.name}</button>}
+              {company && <CompanyLink company={company} onOpen={() => navigate(`/company/${company.id}`)} className="mt-4" />}
             </div>
 
             <div className="mt-5 hidden md:block">

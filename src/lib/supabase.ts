@@ -77,9 +77,6 @@ export type Company = {
   id: string;
   logo_url: string;
   description?: string;
-  contact_phone?: string;
-  contact_email?: string;
-  address?: string;
   name: string;
 };
 
@@ -241,7 +238,7 @@ export async function getProductsByCompany(companyId: string) {
 }
 
 export async function getCompanyById(id: string) {
-  const { data, error } = await supabase.from('companies').select('*').eq('id', id).single();
+  const { data, error } = await supabase.from('companies').select('id,name,logo_url,description').eq('id', id).single();
   if (error) console.error(`Error fetching company with id ${id}:`, error);
   return data;
 }
