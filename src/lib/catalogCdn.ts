@@ -28,8 +28,9 @@ async function getJson<T>(url: string): Promise<T> {
 // A manifest whose publisher has not checked in for 10 minutes may hold old prices, so the API answers instead.
 async function loadManifest(branchId: string): Promise<Manifest | null> {
   if (manifestCache?.branchId === branchId && Date.now() - manifestCache.at < MANIFEST_TTL_MS) return manifestCache.manifest;
-  const { data } = await (supabase as any).rpc('get_catalog_cdn_manifest_v1', { p_branch_id: branchId })
-    .abortSignal(AbortSignal.timeout(TIMEOUT_MS)).then((r: { data: unknown }) => r, () => ({ data: null }));
+  const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: object) => { abortSignal(signal: AbortSignal): PromiseLike<{ data: unknown }> };
+  const { data } = await rpc('get_catalog_cdn_manifest_v1', { p_branch_id: branchId })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS)).then(r => r, () => ({ data: null }));
   const fresh = data && Date.now() - new Date((data as { checked_at?: string }).checked_at || 0).getTime() < STALE_MS;
   const manifest = fresh ? data as Manifest : null;
   manifestCache = { branchId, at: Date.now(), manifest };
@@ -113,4 +114,27 @@ export function pickHomeSections<T extends CdnHomeSection>(sections: T[], seed: 
   return live
     .filter(s => !s.experiment_key || !variants.has(s.experiment_key) || s.experiment_variant === chosen(s.experiment_key))
     .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0));
+}
+
+/* ---------- Search index from the CDN ---------- */
+
+/** Rows: [id, name, bulk_name, manufacturer_name, barcode, bulk_barcode]; synonyms: groups of interchangeable term keys. */
+export type CdnSearchIndex = {
+  products: Array<[string, string, string | null, string | null, string | null, string | null]>;
+  synonyms: string[][];
+};
+
+/** Every product's name, maker and barcodes (no prices) for searching on the device, or null to search on the server. */
+export async function cdnSearchIndex(branchId: string): Promise<CdnSearchIndex | null> {
+  const manifest = await loadManifest(branchId) as (Manifest & { search?: string }) | null;
+  // Partner stores near the address are not in the index; their products need the server search.
+  if (!manifest?.search || manifest.partners) return null;
+  const url = `${BASE}/${branchId}/search/${manifest.search}.json`;
+  if (!pageCache.has(url)) pageCache.set(url, getJson<unknown[]>(url).catch(error => { pageCache.delete(url); throw error; }));
+  try {
+    const index = (await pageCache.get(url)) as unknown as CdnSearchIndex;
+    return Array.isArray(index?.products) ? index : null;
+  } catch {
+    return null;
+  }
 }

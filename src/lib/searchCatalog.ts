@@ -1,6 +1,8 @@
 import { getBranchCatalog, getCurrentDeliveryBranchId, supabase, type Product } from '@/lib/supabase';
 import { fuzzyFindProducts } from '@/lib/fuzzySearch';
 import { rankSearchProducts, searchAlternates, relatedSearches, type SearchMatchProduct } from '@/lib/arabicSearch';
+import { cdnSearchIndex } from '@/lib/catalogCdn';
+import { searchIndex, type IndexMatch } from '@/lib/deviceSearch';
 
 const rpc = supabase.rpc.bind(supabase) as unknown as (
   name: string,
@@ -92,15 +94,20 @@ export async function searchBranchProductsIncludingUnavailable(
   query: string,
   limit = 150,
   includeSynonyms = true,
+  onMore?: (products: Product[]) => void,
 ): Promise<Product[]> {
   const cleaned = query.trim().slice(0, 120);
   if (!cleaned) return [];
   const branchId = await requireDeliveryBranchId();
-  const count = Math.min(300, Math.max(1, limit));
-  // Started now so its wait overlaps the name searches.
+  const count = Math.min(200, Math.max(1, limit));
   // Only for a submitted search (full results), never for the suggestions shown
   // while typing: every new phrase costs one Gemini call.
   const wantsMeaning = includeSynonyms && count >= 12 && cleaned.length >= 3 && !/^\d+$/.test(cleaned);
+  const onDevice = await searchOnDevice(branchId, cleaned, count, includeSynonyms, wantsMeaning, onMore)
+    .catch(error => { console.warn('Device search unavailable, using the server', error); return null; });
+  if (onDevice) return onDevice;
+
+  // Server search (no CDN index). Meaning started now so its wait overlaps the name searches.
   const meaning = wantsMeaning ? findByMeaning(cleaned) : Promise.resolve([]);
   const [owned, discovery] = await Promise.all([
     searchOwnedProducts(branchId, cleaned, count),
@@ -164,24 +171,59 @@ export async function searchBranchProductsIncludingUnavailable(
     }
   }
 
-  const meaningHits = await meaning;
-  if (meaningHits.length) {
-    try {
-      const catalog = await getBranchCatalog({ limit: 1500 });
-      const byId = new Map<string, Product>();
-      for (const row of catalog) if (!byId.has(row.id)) byId.set(row.id, row);
-      for (const hit of meaningHits) {
-        const row = byId.get(hit.id);
-        if (!row) continue;
-        const key = keyFor(row);
-        if (!merged.has(key)) merged.set(key, { ...row, search_match_type: 'semantic', semantic_score: hit.score });
-      }
-    } catch (error) {
-      console.warn('Meaning search skipped', error);
-    }
+  for (const row of await meaningRows(branchId, await meaning, new Set([...merged.values()].map(row => row.id)))) {
+    const key = keyFor(row);
+    if (!merged.has(key)) merged.set(key, row);
   }
 
   return rankSearchProducts([...merged.values()], cleaned).slice(0, count);
+}
+
+/** Prices, stock and bulk unit for products found on the device, in the order given (out-of-stock ones included). */
+async function searchProductsByIds(branchId: string, ids: string[]): Promise<Product[]> {
+  if (!ids.length) return [];
+  const { data, error } = await rpc('get_customer_search_products_v1', { p_branch_id: branchId, p_product_ids: ids.slice(0, 200) });
+  if (error) throw error;
+  return (Array.isArray(data) ? data : []) as Product[];
+}
+
+/** Products matched by meaning that the name search did not already find, with live prices. */
+async function meaningRows(branchId: string, hits: Array<{ id: string; score: number }>, known: Set<string>): Promise<SearchMatchProduct[]> {
+  const fresh = hits.filter(hit => !known.has(hit.id));
+  if (!fresh.length) return [];
+  try {
+    const score = new Map(fresh.map(hit => [hit.id, hit.score]));
+    const rows = await searchProductsByIds(branchId, fresh.map(hit => hit.id));
+    return rows.map(row => ({ ...row, search_match_type: 'semantic' as const, semantic_score: score.get(row.id) }));
+  } catch (error) {
+    console.warn('Meaning search skipped', error);
+    return [];
+  }
+}
+
+/**
+ * Fast path: search the CDN index on the device, then one server call for the prices of what is shown. Meaning matches
+ * (Gemini, slow) never hold the results back: with onMore they arrive later as a second, larger list; without it they
+ * are waited for. Returns null when there is no index (signed out, partner stores, stale CDN): use the server search.
+ */
+async function searchOnDevice(
+  branchId: string, query: string, count: number, expand: boolean, wantsMeaning: boolean,
+  onMore?: (products: Product[]) => void,
+): Promise<Product[] | null> {
+  const index = await cdnSearchIndex(branchId);
+  if (!index) return null;
+  const matches: IndexMatch[] = searchIndex(index, query, count, expand);
+  const meaning = wantsMeaning ? findByMeaning(query) : null;
+  const type = new Map(matches.map(match => [match.id, match.type]));
+  const rows = (await searchProductsByIds(branchId, matches.map(match => match.id)))
+    .map(row => ({ ...row, search_match_type: type.get(row.id) }) as SearchMatchProduct);
+  const ranked = rankSearchProducts(rows, query);
+  if (!meaning) return ranked;
+  const withMeaning = meaning.then(async hits =>
+    rankSearchProducts([...rows, ...await meaningRows(branchId, hits, new Set(type.keys()))], query).slice(0, count));
+  if (!onMore) return withMeaning;
+  void withMeaning.then(all => { if (all.length > ranked.length) onMore(all); });
+  return ranked;
 }
 
 export async function searchBranchProductByBarcodeIncludingUnavailable(barcode: string): Promise<Product | null> {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import Fuse from 'fuse.js';
 
 // Exercise the actual production TypeScript with fully mocked catalog IO.
 // No network, database credentials, GitHub Actions or vendor AI required.
@@ -30,6 +31,8 @@ const vocab = loadSource('src/lib/searchVocabulary.ts');
 const arabic = loadSource('src/lib/arabicSearch.ts', {
   '@/lib/searchVocabulary': vocab,
 });
+const fuzzy = loadSource('src/lib/fuzzySearch.ts', { 'fuse.js': { default: Fuse, __esModule: true }, '@/lib/arabicSearch': arabic });
+const device = loadSource('src/lib/deviceSearch.ts', { '@/lib/fuzzySearch': fuzzy, '@/lib/arabicSearch': arabic });
 
 const product = (id, name, type = 'direct') => ({
   id, name, quantity: 12, price: 25, offer_price: null,
@@ -129,6 +132,9 @@ test('Catalog searches include aliases even when five exact matches exist', asyn
       getBranchCatalog: async () => [],
     },
     '@/lib/arabicSearch': arabic,
+    '@/lib/fuzzySearch': fuzzy,
+    '@/lib/catalogCdn': { cdnSearchIndex: async () => null },
+    '@/lib/deviceSearch': device,
   });
   const milk = await catalog.searchBranchProductsIncludingUnavailable('حليب', 25, true);
   assert.ok(milk.some(x => x.name === 'لبن بقري'));
@@ -152,4 +158,44 @@ test('Catalog searches include aliases even when five exact matches exist', asyn
   const phrase = await catalog.searchBranchProductsIncludingUnavailable('بسكويت شيكولاته', 25, true);
   assert.ok(phrase.some(x => x.name === 'بسكويت شوكولاتة'));
 
+});
+
+test('Device search over the CDN index: words as typed, barcodes, store synonyms, typos, then one price call', async () => {
+  const index = {
+    products: [
+      ['p1', 'حليب جهينة كامل الدسم 1 لتر', null, 'جهينة', '6221', null],
+      ['p2', 'لبن المراعي 1 لتر', null, null, '6222', null],
+      ['p3', 'شيبسي عائلي', 'كرتونة شيبسي', null, '6223', '9223'],
+      ['p4', 'معطر جو لافندر', null, null, null, null],
+      ['p5', 'تونة قطع بالزيت', null, null, null, null],
+    ],
+    synonyms: [['فريشنر', 'معطر جو']],
+  };
+  const ids = (query, limit = 20, expand = true) => device.searchIndex(index, query, limit, expand).map(m => m.id);
+  assert.equal(ids('شيب')[0], 'p3', 'a word as typed so far');
+  assert.equal(ids('6222').join(), 'p2', 'exact barcode');
+  assert.equal(ids('9223').join(), 'p3', 'carton barcode');
+  assert.equal(ids('حليب')[0], 'p1');
+  assert.ok(ids('حليب').includes('p2'), 'bundled synonym لبن');
+  assert.equal(device.searchIndex(index, 'حليب', 20, true).find(m => m.id === 'p2').type, 'synonym');
+  assert.equal(ids('فريشنر')[0], 'p4', 'store synonym from the index');
+  assert.ok(ids('شيبسى').includes('p3'), 'ى and ي are the same');
+  assert.ok(ids('تونه قطع').includes('p5'), 'ة and ه are the same');
+  assert.ok(!ids('حليب', 20, false).includes('p2'), 'no synonyms while the first letters are typed');
+
+  const calls = [];
+  const supabase = { rpc: async (name, args) => {
+    calls.push(name);
+    assert.equal(name, 'get_customer_search_products_v1');
+    return { data: args.p_product_ids.map(id => ({ ...product(id, index.products.find(p => p[0] === id)[1]), quantity: id === 'p1' ? 0 : 5 })), error: null };
+  } };
+  const catalog = loadSource('src/lib/searchCatalog.ts', {
+    '@/lib/supabase': { supabase, getCurrentDeliveryBranchId: async () => 'branch-1', getBranchCatalog: async () => [] },
+    '@/lib/arabicSearch': arabic, '@/lib/fuzzySearch': fuzzy, '@/lib/deviceSearch': device,
+    '@/lib/catalogCdn': { cdnSearchIndex: async () => index },
+  });
+  const milk = await catalog.searchBranchProductsIncludingUnavailable('حليب', 8, true);
+  assert.equal(calls.join(), 'get_customer_search_products_v1', 'one server call, no name searches on the server');
+  assert.equal(milk.map(p => p.id).join(), 'p1,p2', 'the name match before the synonym, even out of stock');
+  assert.equal(milk[0].price, 25, 'prices come from the server rows');
 });

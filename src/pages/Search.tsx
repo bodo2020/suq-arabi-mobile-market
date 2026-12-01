@@ -87,7 +87,8 @@ export default function Search() {
     setSort('relevance');
     setLoading(Boolean(query));
     if (query) {
-      searchBranchProductsIncludingUnavailable(query, 180, true)
+      // Meaning matches come a little later as a longer list; the name matches show first.
+      searchBranchProductsIncludingUnavailable(query, 180, true, rows => { if (active) setProducts(rows); })
         .then(rows => { if (active) setProducts(rows); })
         .catch(e => {
           if (!active) return;
@@ -115,7 +116,7 @@ export default function Search() {
         .then(rows => { if (active) setSuggestions(rows.slice(0, 5)); })
         .catch(() => { if (active) setSuggestions([]); })
         .finally(() => { if (active) setSuggesting(false); });
-    }, 420);
+    }, 180);
     return () => {
       active = false;
       window.clearTimeout(timer);
