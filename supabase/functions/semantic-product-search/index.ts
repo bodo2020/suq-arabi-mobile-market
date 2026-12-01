@@ -44,6 +44,20 @@ Deno.serve(async req => {
   } catch { return json({ error: 'invalid_request' }, 400); }
   if (query.length < 3 || /^\d+$/.test(query)) return json({ items: [] });
 
+  // Signed-in customers only, with a fair-use limit per customer: every new phrase costs a Gemini call.
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const { data: auth } = token ? await admin.auth.getUser(token) : { data: { user: null } };
+  const userId = auth?.user?.id;
+  if (!userId) return json({ items: [], error: 'sign_in_required' }, 401);
+  for (const [seconds, max] of [[60, 20], [86400, 300]] as const) {
+    const { data: rate } = await admin.rpc('consume_edge_rate_limit_v1', {
+      p_endpoint: `semantic-search-${seconds}`, p_key_hash: userId, p_window_seconds: seconds, p_limit: max,
+    });
+    if ((rate as { allowed?: boolean } | null)?.allowed === false) {
+      return json({ items: [], error: 'rate_limited', retry_after_seconds: (rate as { retry_after_seconds?: number }).retry_after_seconds }, 429);
+    }
+  }
+
   let vector: number[] | null = null;
   const { data: cached } = await admin.rpc('get_search_query_embedding_v1', { p_query_norm: query });
   if (typeof cached === 'string' && cached.startsWith('[')) vector = JSON.parse(cached);
