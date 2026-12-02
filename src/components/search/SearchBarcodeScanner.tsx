@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScanBarcode, X, RefreshCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { scanWithGoogle } from '@/lib/nativeBarcode';
 
 type Props = {
   onDetected: (value: string) => void;
@@ -13,11 +14,28 @@ type Props = {
 export default function SearchBarcodeScanner({ onDetected, onClose, finding = false }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [cameraError, setCameraError] = useState('');
+  // Android app: Google's scanner first; the in-page camera reader only when it is not available.
+  const [mode, setMode] = useState<'native' | 'web'>('native');
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (mode !== 'native') return;
+    let disposed = false;
+    void scanWithGoogle().then(result => {
+      if (disposed) return;
+      if (result.kind === 'code') detectedCallback.current(result.value);
+      else if (result.kind === 'cancelled') closeRef.current();
+      else setMode('web');
+    });
+    return () => { disposed = true; };
+  }, [mode]);
   const detectedRef = useRef(false);
   const detectedCallback = useRef(onDetected);
   detectedCallback.current = onDetected;
 
   useEffect(() => {
+    if (mode !== 'web') return;
     let disposed = false;
     let scanner: import('html5-qrcode').Html5Qrcode | null = null;
     detectedRef.current = false;
@@ -53,7 +71,14 @@ export default function SearchBarcodeScanner({ onDetected, onClose, finding = fa
         void scanner.stop().catch(() => undefined);
       }
     };
-  }, [attempt]);
+  }, [attempt, mode]);
+
+  // Google's scanner draws its own screen; only the "searching" state shows here.
+  if (mode === 'native') {
+    return finding ? (
+      <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/80 text-sm font-bold text-white" role="status">جاري البحث عن المنتج…</div>
+    ) : null;
+  }
 
   return (
     <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/90 p-3" role="dialog" aria-modal="true" aria-label="قارئ باركود المنتجات">

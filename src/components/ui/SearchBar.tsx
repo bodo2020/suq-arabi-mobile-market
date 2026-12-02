@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScanBarcode, Search, X } from 'lucide-react';
+import { Mic, ScanBarcode, Search, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import BrandWordmark from '@/components/brand/BrandWordmark';
+import { listenForSearch, voiceSearchAvailable } from '@/lib/voiceSearch';
 
 interface SearchBarProps {
   placeholder?: string;
@@ -44,6 +45,25 @@ const SearchBar: React.FC<SearchBarProps> = ({
   const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
   const lastFocusedKey = useRef<string | null>(null);
+  const [canSpeak, setCanSpeak] = useState(false);
+
+  // Search by voice (Android app only, when the phone has a speech app).
+  useEffect(() => {
+    if (readOnly) return;
+    let alive = true;
+    void voiceSearchAvailable().then(ok => { if (alive) setCanSpeak(ok); });
+    return () => { alive = false; };
+  }, [readOnly]);
+
+  const handleVoiceClick = async (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const spoken = await listenForSearch();
+    if (!spoken) return;
+    setQuery(spoken);
+    onQueryChange?.(spoken);
+    navigate(`/search?q=${encodeURIComponent(spoken)}`);
+  };
 
   useEffect(() => {
     setQuery(initialQuery);
@@ -212,6 +232,17 @@ const SearchBar: React.FC<SearchBarProps> = ({
             className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-emerald-50"
           >
             <X size={18} aria-hidden="true" />
+          </button>
+        )}
+        {canSpeak && !query && (
+          <button
+            type="button"
+            onClick={event => void handleVoiceClick(event)}
+            aria-label="البحث بالصوت"
+            title="البحث بالصوت"
+            className={`${compact ? 'mx-0.5 h-10 w-10' : 'mx-0.5 h-10 w-10'} flex shrink-0 items-center justify-center rounded-full text-[#005931] transition-colors hover:bg-emerald-50 active:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#005931]`}
+          >
+            <Mic size={21} strokeWidth={1.85} aria-hidden="true" />
           </button>
         )}
         {showBarcode && (

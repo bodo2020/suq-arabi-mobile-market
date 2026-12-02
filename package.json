@@ -25,6 +25,7 @@
     "test:checkout-recovery": "node scripts/test-checkout-ambiguous-result.mjs"
   },
   "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "8.2.2",
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",
     "@capacitor/geolocation": "^8.0.0",

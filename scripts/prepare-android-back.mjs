@@ -20,6 +20,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // SMS code autofill on the OTP screens (Google SMS User Consent), see android-native/SmsCodePlugin.java
         registerPlugin(SmsCodePlugin.class);
+        // Search by voice through the phone's own speech screen, see android-native/VoiceSearchPlugin.java
+        registerPlugin(VoiceSearchPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 16 always draws the app under the status and navigation bars;
         // the page pads itself with the safe-area insets (Capacitor SystemBars, css mode).
@@ -67,6 +69,7 @@ public class MainActivity extends BridgeActivity {
 
 await writeFile(mainActivityPath, mainActivity, 'utf8');
 await copyFile('android-native/SmsCodePlugin.java', path.join(path.dirname(mainActivityPath), 'SmsCodePlugin.java'));
+await copyFile('android-native/VoiceSearchPlugin.java', path.join(path.dirname(mainActivityPath), 'VoiceSearchPlugin.java'));
 // SmsCodePlugin needs Google's SMS Retriever / User Consent library. Release builds also get it from
 // prepare-android-release.mjs; adding it here keeps every build (CI debug APK included) compiling.
 const appGradlePath = 'android/app/build.gradle';

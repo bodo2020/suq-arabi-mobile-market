@@ -73,6 +73,33 @@ if (!manifest.includes('android.hardware.screen.portrait')) {
   );
 }
 
+// Asking for the camera or location makes Android assume the app REQUIRES a camera with autofocus and GPS,
+// and Google Play then hides it from phones and tablets without them (fixed-focus cameras, no GPS chip, ...).
+// Barcode scanning and the map pin are optional extras here: typing and choosing an address still work.
+for (const feature of [
+  'android.hardware.camera',
+  'android.hardware.camera.autofocus',
+  'android.hardware.camera.any',
+  'android.hardware.location',
+  'android.hardware.location.gps',
+  'android.hardware.location.network',
+]) {
+  if (!manifest.includes(`android:name="${feature}"`)) {
+    manifest = manifest.replace(
+      /\s*<application\b/,
+      `\n    <uses-feature android:name="${feature}" android:required="false" />\n\n    <application`,
+    );
+  }
+}
+
+// Android 11+ only lets the app see the phone's speech screen when it says so (voice search).
+if (!manifest.includes('android.speech.action.RECOGNIZE_SPEECH')) {
+  manifest = manifest.replace(
+    /\s*<application\b/,
+    '\n    <queries>\n        <intent>\n            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />\n        </intent>\n    </queries>\n\n    <application',
+  );
+}
+
 await writeFile(manifestPath, manifest, 'utf8');
 
 let styles;

@@ -6,6 +6,7 @@ import { ArrowRight, Scan, RefreshCw } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import TopNavBar from '@/components/layout/TopNavBar';
 import { Html5Qrcode } from 'html5-qrcode';
+import { scanWithGoogle } from '@/lib/nativeBarcode';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -59,12 +60,19 @@ const BarcodeScanner = () => {
       }
     };
 
-    // Start scanner with a small delay to ensure DOM is ready
-    const timer = setTimeout(() => {
-      startScanner();
-    }, 1000);
+    // Android app: Google's scanner first; the in-page camera reader only when it is not available.
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void scanWithGoogle().then(result => {
+      if (cancelled) return;
+      if (result.kind === 'code') void handleBarcodeDetected(null, result.value);
+      else if (result.kind === 'cancelled') navigate(-1);
+      // Start scanner with a small delay to ensure DOM is ready
+      else timer = setTimeout(() => { startScanner(); }, 1000);
+    });
 
     return () => {
+      cancelled = true;
       clearTimeout(timer);
       // Clean up scanner on component unmount
       if (scanner) {
@@ -82,13 +90,13 @@ const BarcodeScanner = () => {
     };
   }, [navigate, toast]);
 
-  const handleBarcodeDetected = async (scannerInstance: Html5Qrcode, barcode: string) => {
+  const handleBarcodeDetected = async (scannerInstance: Html5Qrcode | null, barcode: string) => {
     try {
       // Search for product by barcode
       const product = await searchProductByBarcode(barcode);
       
       // Stop scanner first
-      if (scannerInstance.isScanning) {
+      if (scannerInstance?.isScanning) {
         await scannerInstance.stop();
       }
       setScanner(null);
@@ -113,7 +121,7 @@ const BarcodeScanner = () => {
     } catch (error) {
       console.error("Error processing barcode:", error);
       // Stop scanner on error
-      if (scannerInstance.isScanning) {
+      if (scannerInstance?.isScanning) {
         try {
           await scannerInstance.stop();
         } catch (stopError) {
