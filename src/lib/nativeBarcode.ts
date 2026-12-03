@@ -10,22 +10,28 @@ export type NativeScan = { kind: 'code'; value: string } | { kind: 'cancelled' }
  */
 export async function scanWithGoogle(): Promise<NativeScan> {
   if (Capacitor.getPlatform() !== 'android' || !Capacitor.isPluginAvailable('BarcodeScanner')) return { kind: 'unavailable' };
+  let plugin: typeof import('@capacitor-mlkit/barcode-scanning');
   try {
-    const { BarcodeScanner, BarcodeFormat } = await import('@capacitor-mlkit/barcode-scanning');
-    const { available } = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
+    plugin = await import('@capacitor-mlkit/barcode-scanning');
+    const { available } = await plugin.BarcodeScanner.isGoogleBarcodeScannerModuleAvailable();
     if (!available) {
       // First use on this phone: Google downloads its scanner in the background; ready next time.
-      void BarcodeScanner.installGoogleBarcodeScannerModule().catch(() => undefined);
+      void plugin.BarcodeScanner.installGoogleBarcodeScannerModule().catch(() => undefined);
       return { kind: 'unavailable' };
     }
+  } catch {
+    return { kind: 'unavailable' };
+  }
+  const { BarcodeScanner, BarcodeFormat } = plugin;
+  try {
     const { barcodes } = await BarcodeScanner.scan({
       formats: [BarcodeFormat.Ean13, BarcodeFormat.Ean8, BarcodeFormat.UpcA, BarcodeFormat.UpcE, BarcodeFormat.Code128, BarcodeFormat.Code39, BarcodeFormat.Itf, BarcodeFormat.QrCode],
     });
     const value = barcodes[0]?.rawValue?.trim();
     return value ? { kind: 'code', value } : { kind: 'cancelled' };
   } catch (error) {
-    // The shopper closed Google's scanner.
-    if (/cancel/i.test(error instanceof Error ? error.message : String(error))) return { kind: 'cancelled' };
-    return { kind: 'unavailable' };
+    // Google's scanner was opened: whatever ends it is the shopper closing it, never a reason to open the old
+    // reader afterwards. Only a missing module falls back.
+    return /not available/i.test(error instanceof Error ? error.message : String(error)) ? { kind: 'unavailable' } : { kind: 'cancelled' };
   }
 }
