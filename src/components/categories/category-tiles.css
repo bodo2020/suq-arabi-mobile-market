@@ -37,11 +37,14 @@
   z-index: 4;
   display: block;
   color: #005931;
-  font-size: 14px;
+  /* Narrow screens get smaller names, and a name wraps only between words: a broken Arabic word is unreadable. */
+  font-size: min(14px, 3.6vw);
   font-weight: 900;
   line-height: 1.28;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
 }
+@media (min-width: 640px) { .cat-tile__name { font-size: 14px; } }
 
 /* Section artwork: transparent render sitting at the bottom of the card. */
 .cat-tile__art {

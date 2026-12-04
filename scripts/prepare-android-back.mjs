@@ -36,6 +36,9 @@ public class MainActivity extends BridgeActivity {
         if (appWebView != null) {
             appWebView.setVerticalScrollBarEnabled(false);
             appWebView.setHorizontalScrollBarEnabled(false);
+            // The phone's font size still enlarges the text, but only up to 115%: past that the cards and bars break.
+            float fontScale = Math.min(getResources().getConfiguration().fontScale, 1.15f);
+            appWebView.getSettings().setTextZoom(Math.round(fontScale * 100));
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
