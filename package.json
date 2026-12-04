@@ -22,7 +22,8 @@
     "test:brand-loader": "node scripts/test-brand-loader-contrast.mjs",
     "test:cart-empty": "node scripts/test-cart-empty-state.mjs",
     "test:brand-motion": "node scripts/test-brand-micro-motion.mjs",
-    "test:checkout-recovery": "node scripts/test-checkout-ambiguous-result.mjs"
+    "test:checkout-recovery": "node scripts/test-checkout-ambiguous-result.mjs",
+    "test:credit-account": "node --experimental-strip-types scripts/test-credit-account.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "8.2.2",

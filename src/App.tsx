@@ -50,6 +50,7 @@ const Account = lazy(() => import('./pages/Account'));
 const EditAccount = lazy(() => import('./pages/EditAccount'));
 const DeleteAccount = lazy(() => import('./pages/DeleteAccount'));
 const Vouchers = lazy(() => import('./pages/Vouchers'));
+const CreditAccount = lazy(() => import('./pages/CreditAccount'));
 const Orders = lazy(() => import('./pages/PurchaseHistory'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Favorites = lazy(() => import('./pages/Favorites'));
@@ -107,6 +108,7 @@ function CustomerRoutes() {
                       <Route path="/edit-account" element={<EditAccount />} />
                       <Route path="/delete-account" element={<DeleteAccount />} />
                       <Route path="/vouchers" element={<Vouchers />} />
+                      <Route path="/credit" element={<CreditAccount />} />
                       <Route path="/orders" element={<Orders />} />
                       <Route path="/notifications" element={<Notifications />} />
                       <Route path="/favorites" element={<Favorites />} />
