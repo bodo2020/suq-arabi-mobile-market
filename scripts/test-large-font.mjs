@@ -9,4 +9,8 @@ assert.doesNotMatch(name, /anywhere|break-all|break-word/, 'category names never
 const phone = read('src/components/auth/EgyptPhoneField.tsx');
 assert.ok(phone.includes('placeholder="اكتب رقم موبايلك"'));
 assert.doesNotMatch(phone, /placeholder="[0-9 ]+"/, 'no sample number that looks like a saved one');
+// everywhere: no stylesheet may cut a word just to make room (order numbers and e-mails keep their own break-all class)
+const { readdirSync } = await import('node:fs');
+for (const file of readdirSync('src', { recursive: true }).filter(name => String(name).endsWith('.css')))
+  assert.doesNotMatch(read('src/' + String(file).replaceAll(String.fromCharCode(92), '/')), /overflow-wrap:\s*anywhere|word-break:\s*(break-all|break-word)/, String(file));
 console.log('PASS large font is capped, category names stay whole, the phone box asks in words');

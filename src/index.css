@@ -471,8 +471,8 @@ html.native-platform [role="button"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: normal;
-  word-wrap: break-word;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
   height: auto;
 }
 

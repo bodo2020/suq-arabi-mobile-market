@@ -9,7 +9,8 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   white-space: normal !important;
-  overflow-wrap: anywhere;
+  /* A word is split only when it cannot fit a line by itself. */
+  overflow-wrap: break-word;
 }
 
 @media (max-width: 639px) {
