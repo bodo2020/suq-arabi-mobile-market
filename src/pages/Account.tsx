@@ -27,7 +27,8 @@ import BrandText from '@/components/brand/BrandText';
 import { supabase } from '@/lib/supabase';
 import { getMyLoyaltyCard } from '@/lib/loyalty';
 import { useMyReceivables } from '@/hooks/useMyReceivables';
-import { egp, hasCreditAccount } from '@/lib/receivables';
+import { useMyWallet } from '@/hooks/useMyWallet';
+import { egp, hasCreditAccount, hasWallet } from '@/lib/receivables';
 import '@/components/account/account.css';
 
 const number = (value: number, digits = 0) => Number(value || 0).toLocaleString('ar-EG', { maximumFractionDigits: digits });
@@ -57,6 +58,7 @@ const Account = () => {
   });
 
   const credit = useMyReceivables();
+  const wallet = useMyWallet();
   const owes = Number(credit.data?.total_balance || 0);
 
   const defaultAddress = useQuery({
@@ -159,14 +161,15 @@ const Account = () => {
             </section>
 
             {/* Credit account: only for customers the shop opened credit for */}
-            {hasCreditAccount(credit.data) && (
+            {(hasCreditAccount(credit.data) || hasWallet(wallet.data)) && (
               <Link to="/credit" className="acc-card acc-row !min-h-[76px]">
                 <span className="acc-row__icon"><Wallet size={20} /></span>
                 <span className="acc-row__text">
-                  <strong>حسابي الآجل</strong>
-                  <small>{owes > 0 ? 'كشف الحساب' : 'مفيش عليك حاجة'}</small>
+                  <strong>{hasCreditAccount(credit.data) ? 'حسابي الآجل' : 'رصيدي عند المحل'}</strong>
+                  <small>{owes > 0 ? 'كشف الحساب' : Number(wallet.data?.total) > 0 ? 'فكة محفوظة ليك' : 'مفيش عليك حاجة'}</small>
                 </span>
                 {owes > 0 && <span className="shrink-0 rounded-full bg-red-50 px-3 py-1.5 text-xs font-extrabold text-red-700">عليك {egp(owes)}</span>}
+                {owes <= 0 && Number(wallet.data?.total) > 0 && <span className="shrink-0 rounded-full bg-[#e8f5ee] px-3 py-1.5 text-xs font-extrabold text-[#005931]">ليك {egp(wallet.data?.total)}</span>}
                 <ChevronLeft size={18} className="acc-row__chev" />
               </Link>
             )}

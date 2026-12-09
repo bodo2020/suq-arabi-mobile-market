@@ -1,7 +1,7 @@
 // node --experimental-strip-types scripts/test-credit-account.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const { hasCreditAccount, entryText, egp } = await import('../src/lib/receivables.ts');
+const { hasCreditAccount, hasWallet, entryText, egp, WALLET_LABELS } = await import('../src/lib/receivables.ts');
 const account = (balance, credit_enabled) => ({ accounts: [{ balance, credit_enabled }] });
 assert.deepEqual([null, { accounts: [] }, account(0, false), account(0, true), account(25, false)].map(hasCreditAccount), [false, false, false, true, true], 'shown only with open credit or money owed');
 const charge = entryText({ entry_type: 'charge', paid_on_sale: 50, invoice_total: 75, payment_breakdown: null });
@@ -12,4 +12,9 @@ assert.deepEqual(payment, { label: 'سداد', note: `نقدي ${egp(20)}` }, 'n
 assert.match(readFileSync('src/App.tsx', 'utf8'), /path="\/credit"/);
 assert.match(readFileSync('src/pages/Account.tsx', 'utf8'), /hasCreditAccount\(credit\.data\)[\s\S]{0,120}to="\/credit"/);
 assert.doesNotMatch(readFileSync('src/lib/deviceQueryCache.ts', 'utf8'), /customer-credit/, 'debts are never saved on the phone');
+assert.deepEqual([null, { total: 0, ledger: [] }, { total: 3.5, ledger: [] }, { total: 0, ledger: [{}] }].map(hasWallet), [false, false, true, true], 'the balance section shows once the shop holds, or held, their money');
+assert.equal(Object.keys(WALLET_LABELS).length, 4);
+assert.match(readFileSync('src/pages/Account.tsx', 'utf8'), /hasWallet\(wallet\.data\)/);
+assert.match(readFileSync('src/pages/DeleteAccount.tsx', 'utf8'), /WALLET_BALANCE:/, 'deleting is refused while the shop holds their balance, and says why');
+assert.doesNotMatch(readFileSync('src/lib/deviceQueryCache.ts', 'utf8'), /customer-wallet/, 'the balance is never saved on the phone');
 console.log('PASS credit account: shown only to credit customers, plain statement lines');

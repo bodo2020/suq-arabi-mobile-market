@@ -33,3 +33,12 @@ export function entryText(entry: ReceivableEntry): { label: string; note: string
     : (entry.payment_breakdown || []).filter(part => part.name).map(part => `${part.name} ${egp(part.base_amount)}`).join(' + ');
   return { label: LABELS[entry.entry_type] || 'حركة على الحساب', note };
 }
+
+/* What the shop holds for the customer: coin change kept for next time. */
+export type WalletEntry = { id: string; branch_name: string; entry_type: 'keep_change' | 'spend' | 'cash_back' | 'adjust'; signed_amount: number; balance_after: number; created_at: string };
+export type CustomerWallet = { total: number; ledger: WalletEntry[] };
+
+export const WALLET_LABELS: Record<WalletEntry['entry_type'], string> = { keep_change: 'فكة اتحفظت ليك', spend: 'استخدمتها في فاتورة', cash_back: 'استلمتها كاش', adjust: 'تعديل من المحل' };
+
+/** The section exists once the customer has money at the shop, or had any. */
+export const hasWallet = (wallet?: CustomerWallet | null) => !!wallet && (Number(wallet.total) > 0 || wallet.ledger.length > 0);
