@@ -1,0 +1,208 @@
+/* Two-step address flow: full-screen map, then details. */
+
+/* ---- Step 1: full-screen map ---- */
+.addr-map-page {
+  --checkout-green: #005931;
+  --checkout-gold: #FFC120;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #eef3ef;
+}
+.addr-map-page__map { position: relative; flex: 1; min-height: 0; }
+.dm-full, .dm-full .dm-shell.is-full, .dm-shell.is-full .dm-canvas { height: 100%; }
+.dm-shell.is-full { border: 0; border-radius: 0; box-shadow: none; }
+.dm-shell.is-full .dm-canvas { min-height: 0; }
+.dm-shell.is-full .dm-hint { top: calc(76px + var(--safe-area-top)); }
+.dm-shell.is-full .dm-zoom { top: calc(124px + var(--safe-area-top)); }
+.dm-shell.is-full .dm-locate { bottom: 18px; }
+.dm-shell.is-full .dm-sheet { bottom: 80px; }
+.dm-notes {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: 78px;
+  z-index: 25;
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+.dm-notes .dm-note { box-shadow: 0 4px 14px rgba(0, 30, 16, .12); }
+
+.addr-map-page__top {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: calc(10px + var(--safe-area-top)) max(12px, var(--safe-area-right)) 0 max(12px, var(--safe-area-left));
+  pointer-events: none;
+}
+.addr-map-page__top > * { pointer-events: auto; }
+.addr-round-btn {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 16px;
+  background: #fff;
+  color: #005931;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .14);
+}
+
+.addr-search { position: relative; flex: 1; min-width: 0; }
+.addr-search__box {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 16px;
+  background: #fff;
+  padding: 0 14px;
+  color: #5b6f63;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .14);
+}
+.addr-search__box input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: #192b23;
+  font-size: 16px;
+  outline: none;
+}
+.addr-search__box input::-webkit-search-cancel-button { display: none; }
+.addr-search__box button { display: grid; width: 32px; height: 32px; place-items: center; color: #5b6f63; }
+.addr-search__spin { animation: dm-spin 1s linear infinite; }
+.addr-search__list {
+  position: absolute;
+  inset-inline: 0;
+  top: 54px;
+  max-height: min(55vh, 380px);
+  overflow-y: auto;
+  border-radius: 18px;
+  background: #fff;
+  padding: 6px;
+  box-shadow: 0 14px 34px rgba(0, 30, 16, .2);
+}
+.addr-search__list button {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: start;
+}
+.addr-search__list button:active { background: #eef6f1; }
+.addr-search__list svg { margin-top: 2px; flex-shrink: 0; color: #005931; }
+.addr-search__list strong { display: block; color: #192b23; font-size: 14.5px; font-weight: 800; }
+.addr-search__list small { display: block; margin-top: 2px; color: #6b7d72; font-size: 12.5px; line-height: 1.6; }
+.addr-search__empty { padding: 12px; color: #6b7d72; font-size: 13px; line-height: 1.7; }
+
+.addr-map-page__sheet {
+  position: relative;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  padding: 16px max(16px, var(--safe-area-right)) max(14px, var(--safe-area-bottom)) max(16px, var(--safe-area-left));
+  box-shadow: 0 -10px 30px rgba(0, 30, 16, .12);
+}
+@media (min-width: 768px) {
+  .addr-map-page__sheet {
+    position: absolute;
+    bottom: 20px;
+    inset-inline-start: 20px;
+    width: 400px;
+    border-radius: 24px;
+    padding: 18px;
+  }
+}
+.addr-map-page__place { display: flex; align-items: center; gap: 12px; }
+.addr-map-page__icon { display: grid; width: 42px; height: 42px; flex-shrink: 0; place-items: center; border-radius: 14px; background: #eef6f1; color: #005931; }
+.addr-map-page__title { color: #6b7d72; font-size: 12.5px; font-weight: 700; }
+.addr-map-page__street { overflow: hidden; color: #192b23; font-size: 15.5px; font-weight: 900; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; }
+.addr-map-page__confirm { min-height: 52px; margin-top: 2px; }
+
+/* Delivery zone line, both steps */
+.addr-status { min-height: 28px; font-size: 13px; }
+.addr-status__row { min-height: 28px; }
+.addr-status__row > :first-child:not(svg) { max-height: 24px; }
+.addr-status__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #5b6f63; font-weight: 700; }
+.addr-status__row.is-ok { color: #15803d; }
+.addr-status__row.is-bad { color: #b91c1c; }
+.addr-status__retry { border-radius: 10px; background: #fef2f2; padding: 4px 10px; font-weight: 800; }
+
+/* ---- Step 2: details ---- */
+.addr-details { display: grid; max-width: 640px; gap: 14px; margin-inline: auto; }
+.addr-card { display: grid; gap: 14px; border: 1px solid #e5ece7; border-radius: 22px; background: #fff; padding: 16px; }
+.addr-card__title { color: #192b23; font-size: 16px; font-weight: 900; }
+.addr-card__title small { color: #6b7d72; font-size: 12.5px; font-weight: 600; }
+
+.addr-preview { overflow: hidden; padding: 0; gap: 0; }
+.addr-preview .addr-status { padding: 0 16px 14px; }
+.addr-preview__map { height: 140px; background: #eef3ef; }
+.addr-preview__pin { background: none; border: 0; }
+.addr-preview__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px 8px; }
+.addr-preview__label { color: #6b7d72; font-size: 12px; font-weight: 700; }
+.addr-preview__text { overflow: hidden; color: #192b23; font-size: 14.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.addr-preview__edit { display: flex; flex-shrink: 0; align-items: center; gap: 6px; border-radius: 12px; background: #eef6f1; padding: 8px 12px; color: #005931; font-size: 13px; font-weight: 800; }
+
+.addr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.addr-chip {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid #dfe7e2;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0 14px;
+  color: #33463b;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.addr-chip.is-on { border-color: #005931; background: #005931; color: #fff; }
+.addr-chip.is-on svg { color: #FFC120; }
+
+.addr-field { display: grid; gap: 6px; }
+.addr-field > span { color: #33463b; font-size: 13.5px; font-weight: 800; }
+.addr-field em { color: #b91c1c; font-style: normal; }
+.addr-field input, .addr-field textarea {
+  width: 100%;
+  border: 1.5px solid #dfe7e2;
+  border-radius: 14px;
+  background: #fff;
+  padding: 11px 13px;
+  color: #192b23;
+  font-size: 16px;
+  line-height: 1.6;
+  outline: none;
+}
+.addr-field input { height: 48px; }
+.addr-field input:focus, .addr-field textarea:focus { border-color: #005931; box-shadow: 0 0 0 3px rgba(0, 89, 49, .12); }
+.addr-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
+
+/* Dark theme */
+.dark .addr-map-page, .dark .addr-preview__map { background: rgb(23 28 26); }
+.dark .addr-map-page__sheet, .dark .addr-card, .dark .addr-search__box, .dark .addr-search__list, .dark .addr-round-btn { background: rgb(30 36 33); border-color: rgb(52 61 56); }
+.dark .addr-map-page__street, .dark .addr-card__title, .dark .addr-preview__text, .dark .addr-search__box input, .dark .addr-search__list strong { color: rgb(236 242 238); }
+.dark .addr-field > span { color: rgb(205 214 209); }
+.dark .addr-field input, .dark .addr-field textarea, .dark .addr-chip { background: rgb(23 28 26); border-color: rgb(52 61 56); color: rgb(236 242 238); }
+.dark .addr-chip.is-on { background: #00733f; border-color: #00733f; }
+.dark .addr-map-page__icon, .dark .addr-preview__edit, .dark .addr-round-btn { color: #7fd1a3; }
+.dark .addr-map-page__icon, .dark .addr-preview__edit { background: rgb(36 48 41); }
+
+@media (prefers-reduced-motion: reduce) { .addr-search__spin { animation: none; } }
+
+/* Keyboard up on a phone: hide the fixed save bar so it never covers the box being typed in.
+   (No in-form button swap here: that moved the page under the finger mid-tap.) */
+@media (max-width: 767px) {
+  .addr-details.addr-typing .address-mobile-action { display: none; }
+}

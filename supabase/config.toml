@@ -191,3 +191,6 @@ verify_jwt = false
 
 [functions.order-group-reprice]
 verify_jwt = true
+
+[functions.customer-geocode]
+verify_jwt = false

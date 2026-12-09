@@ -52,3 +52,54 @@ export async function getDeviceLocation(): Promise<DeviceLocation> {
 }
 
 export const isNativeApp = () => Capacitor.isNativePlatform();
+
+/**
+ * Keeps reading the position for a few seconds after the first fix, reporting each
+ * reading that is more accurate than the last, until it is good enough (≤ targetMeters)
+ * or `maxMs` passes. A first GPS fix is often 50–200 m off; a few seconds later it is
+ * usually within 10–20 m. Returns a stop function.
+ */
+export function refineDeviceLocation(
+  onBetter: (point: DeviceLocation) => void,
+  { startAccuracy = Infinity, targetMeters = 20, maxMs = 12000 } = {},
+): () => void {
+  let best = startAccuracy ?? Infinity;
+  let stopped = false;
+  let stopWatch: () => void = () => undefined;
+  const timer = setTimeout(() => stop(), maxMs);
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(timer);
+    stopWatch();
+  };
+  const report = (lat: number, lng: number, accuracy: number | null) => {
+    if (stopped || accuracy == null || accuracy >= best) return;
+    best = accuracy;
+    onBetter({ lat, lng, accuracy });
+    if (accuracy <= targetMeters) stop();
+  };
+  const watchOptions = { enableHighAccuracy: true, timeout: maxMs, maximumAge: 0 };
+
+  if (best <= targetMeters) { stop(); return stop; }
+
+  if (Capacitor.isNativePlatform()) {
+    void Geolocation.watchPosition(watchOptions, (position, error) => {
+      if (error) return; // a missed reading is fine: keep listening until maxMs
+      if (position) report(position.coords.latitude, position.coords.longitude, position.coords.accuracy ?? null);
+    }).then(id => {
+      if (stopped) void Geolocation.clearWatch({ id });
+      else stopWatch = () => void Geolocation.clearWatch({ id });
+    }).catch(() => stop());
+  } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    const id = navigator.geolocation.watchPosition(
+      position => report(position.coords.latitude, position.coords.longitude, position.coords.accuracy ?? null),
+      () => undefined, // a missed reading is fine: keep listening until maxMs
+      watchOptions,
+    );
+    stopWatch = () => navigator.geolocation.clearWatch(id);
+  } else {
+    stop();
+  }
+  return stop;
+}
