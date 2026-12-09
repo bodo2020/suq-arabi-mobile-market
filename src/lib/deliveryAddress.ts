@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getRoadDistance } from '@/lib/roadDistance';
+import type { AddressDetails } from '@/lib/addressDetails';
 
 export const DEFAULT_DELIVERY_CENTER = { lat: 31.256622, lng: 31.168264 } as const;
 export const DELIVERY_RADIUS_KM = 10;
@@ -30,6 +31,8 @@ export type GuestDeliveryAddress = {
   delivery_price: number;
   estimated_time: number | null;
   is_deliverable: true;
+  /** Structured details from the 2-step address flow (newer app versions). */
+  details?: AddressDetails;
 };
 
 const rpc = supabase.rpc.bind(supabase) as unknown as (

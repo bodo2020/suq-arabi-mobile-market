@@ -72,7 +72,7 @@ const AddressSelector: React.FC<AddressSelectorProps> = ({ onAddressSelect, chil
     <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl" dir="rtl">
       <DialogHeader><DialogTitle className="text-center">حدد عنوان التوصيل</DialogTitle></DialogHeader>
       <div className="space-y-5">
-        <DeliveryMap value={coordinates} onChange={setCoordinates} onAddressResolved={value => { if (!addressText.trim()) setAddressText(value); }} />
+        <DeliveryMap value={coordinates} onChange={setCoordinates} onAddressResolved={place => { if (place?.label && !addressText.trim()) setAddressText(place.label); }} />
         <div>
           <label className="mb-2 block text-sm font-bold">تفاصيل العنوان</label>
           <textarea value={addressText} onChange={event => setAddressText(event.target.value)} placeholder="الشارع، رقم البيت، الدور، الشقة أو علامة مميزة" className="min-h-24 w-full resize-none rounded-xl border p-3 leading-7" rows={3} />

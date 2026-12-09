@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import CheckoutLayout from '@/components/layout/CheckoutLayout';
 import DeliveryMap, { Coordinates } from '@/components/ui/DeliveryMap';
 import BrandLoader from '@/components/ui/BrandLoader';
-import { MapPin } from 'lucide-react';
+import { ArrowRight, Check, MapPin, Pencil } from 'lucide-react';
+import PlaceSearch from '@/components/address/PlaceSearch';
+import MapPreview from '@/components/address/MapPreview';
+import {
+  composeAddressText,
+  DELIVERY_OPTIONS,
+  detailsFromRow,
+  EMPTY_DETAILS,
+  PLACE_TYPES,
+  type AddressDetails,
+} from '@/lib/addressDetails';
+import type { ReverseResult } from '@/lib/geocode';
+import '@/components/address/address-flow.css';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useUser } from '@/contexts/UserContext';
@@ -32,8 +44,10 @@ export default function Address() {
   const navigate = useNavigate();
   const client = useQueryClient();
   const { user, authLoading } = useUser();
-  const [address, setAddress] = useState('');
-  const [addressEdited, setAddressEdited] = useState(false);
+  const location = useLocation();
+  const [details, setDetails] = useState<AddressDetails>(EMPTY_DETAILS);
+  const [streetEdited, setStreetEdited] = useState(false);
+  const [place, setPlace] = useState<ReverseResult | null>(null);
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -45,6 +59,11 @@ export default function Address() {
   // Road distance for the current pin, still on its way after the zone check passed.
   const roadCheck = useRef<Promise<DeliveryMatch | null> | null>(null);
   const [typing, setTyping] = useState(false);
+  // Step 1 = full-screen map, step 2 = details. Kept in the URL so the phone's back button
+  // goes from details back to the map. Editing a saved address opens on the details.
+  const stepParam = params.get('step');
+  const step: 'map' | 'details' = stepParam === 'details' || (!stepParam && id) ? 'details' : 'map';
+  const routeState = (location.state || {}) as { fromMap?: boolean; fromDetails?: boolean };
   const back = required || onboarding ? returnTo : checkout ? '/addresses?returnTo=%2Fpayment' : user ? '/addresses' : returnTo;
   const saveLabel = user
     ? (required ? 'حفظ العنوان وابدأ التسوق' : onboarding ? 'حفظ العنوان والمتابعة' : 'حفظ العنوان')
@@ -55,8 +74,8 @@ export default function Address() {
     let active = true;
     setLoading(true);
     setLoadError('');
-    setAddress('');
-    setAddressEdited(false);
+    setDetails(EMPTY_DETAILS);
+    setStreetEdited(false);
     setCoordinates(null);
     setVerificationStatus('idle');
     setVerifiedMatch(null);
@@ -66,8 +85,8 @@ export default function Address() {
     if (!user) {
       if (id) setLoadError('سجّل دخولك لتعديل عنوان محفوظ في الحساب.');
       else if (guest) {
-        setAddress(guest.address);
-        setAddressEdited(true);
+        setDetails(guest.details || detailsFromRow({ address: guest.address }));
+        setStreetEdited(true);
         setCoordinates({ lat: guest.latitude, lng: guest.longitude });
       }
       setLoading(false);
@@ -76,8 +95,8 @@ export default function Address() {
 
     if (!id) {
       if (required && guest) {
-        setAddress(guest.address);
-        setAddressEdited(true);
+        setDetails(guest.details || detailsFromRow({ address: guest.address }));
+        setStreetEdited(true);
         setCoordinates({ lat: guest.latitude, lng: guest.longitude });
       }
       setLoading(false);
@@ -91,8 +110,9 @@ export default function Address() {
         setLoading(false);
         return;
       }
-      setAddress(data.address || '');
-      setAddressEdited(Boolean(data.address));
+      const loaded = detailsFromRow(data as Record<string, unknown>);
+      setDetails(loaded);
+      setStreetEdited(Boolean(loaded.street));
       if (data.latitude != null && data.longitude != null) {
         setCoordinates({ lat: Number(data.latitude), lng: Number(data.longitude) });
       }
@@ -162,10 +182,11 @@ export default function Address() {
       setError('حدّد موقع التوصيل على الخريطة.');
       return;
     }
-    if (!address.trim()) {
-      setError('اكتب تفاصيل العنوان.');
+    if (!details.street.trim()) {
+      setError('اكتب اسم الشارع أو المنطقة.');
       return;
     }
+    const address = composeAddressText(details);
     if (verificationStatus === 'checking') {
       setError('استنى لحظة لحد ما نتحقق من نطاق التوصيل.');
       return;
@@ -196,8 +217,9 @@ export default function Address() {
 
       if (!user) {
         saveGuestAddress({
-          address: address.trim(),
-          full_address: address.trim(),
+          address,
+          full_address: address,
+          details,
           latitude: coordinates.lat,
           longitude: coordinates.lng,
           assigned_branch_id: match.branch_id,
@@ -215,7 +237,7 @@ export default function Address() {
 
       const values = {
         user_id: user.id,
-        address: address.trim(),
+        address,
         latitude: coordinates.lat,
         longitude: coordinates.lng,
         governorate_id: null,
@@ -227,16 +249,34 @@ export default function Address() {
         road_distance_checked_at: new Date().toISOString(),
       };
 
-      const addresses = (supabase as any).from('customer_addresses');
+      const detailValues = {
+        label: details.label.trim() || null,
+        place_type: details.place_type,
+        street: details.street.trim() || null,
+        building: details.building.trim() || null,
+        floor: details.floor.trim() || null,
+        apartment: details.apartment.trim() || null,
+        landmark: details.landmark.trim() || null,
+        delivery_instructions: details.delivery_instructions.trim() || null,
+        delivery_options: details.delivery_options,
+      };
+      const addresses = () => (supabase as any).from('customer_addresses');
+      // Until the detail columns exist on the server the full text alone is still saved.
+      const missingColumns = (failure: { code?: string; message?: string } | null) =>
+        Boolean(failure && (failure.code === 'PGRST204' || /column .* (does not exist|of 'customer_addresses')/i.test(failure.message || '')));
       let savedAddressId: string | null = id || null;
       if (id) {
-        const { data, error: updateError } = await addresses.update(values).eq('id', id).eq('user_id', user.id).select('id').single();
+        const update = (row: object) => addresses().update(row).eq('id', id).eq('user_id', user.id).select('id').single();
+        let { data, error: updateError } = await update({ ...values, ...detailValues });
+        if (missingColumns(updateError)) ({ data, error: updateError } = await update(values));
         if (updateError || !data) throw updateError || new Error('Missing address');
         savedAddressId = data.id;
       } else {
         const { count, error: countError } = await supabase.from('customer_addresses').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
         if (countError) throw countError;
-        const { data: created, error: insertError } = await addresses.insert({ ...values, is_default: count === 0 }).select('id').single();
+        const insert = (row: object) => addresses().insert({ ...row, is_default: count === 0 }).select('id').single();
+        let { data: created, error: insertError } = await insert({ ...values, ...detailValues });
+        if (missingColumns(insertError)) ({ data: created, error: insertError } = await insert(values));
         if (insertError || !created) throw insertError || new Error('Missing address');
         savedAddressId = created.id;
         if (onboarding || required) {
@@ -261,7 +301,7 @@ export default function Address() {
         navigate(returnTo, { replace: true });
         return;
       }
-      navigate(back);
+      navigate(back, { replace: true });
     } catch (saveError) {
       console.error(saveError);
       setError('تعذر حفظ العنوان. حاول مرة أخرى.');
@@ -270,111 +310,207 @@ export default function Address() {
     }
   };
 
+
+  const withStep = (next: 'map' | 'details') => {
+    const search = new URLSearchParams(params);
+    search.set('step', next);
+    return `${location.pathname}?${search.toString()}`;
+  };
+
+  const goToDetails = () => {
+    if (!coordinates || verificationStatus !== 'valid') return;
+    if (!streetEdited && place?.label) setDetails(value => ({ ...value, street: place.label }));
+    setError('');
+    if (routeState.fromDetails) navigate(-1);
+    else navigate(withStep('details'), { state: { fromMap: true } });
+  };
+
+  const goToMap = () => {
+    setError('');
+    if (routeState.fromMap) navigate(-1);
+    else navigate(withStep('map'), { state: { fromDetails: true } });
+  };
+
+  const update = <K extends keyof AddressDetails>(key: K, value: AddressDetails[K]) => {
+    setDetails(current => ({ ...current, [key]: value }));
+    setError('');
+  };
+
+  const toggleOption = (option: string) => setDetails(current => ({
+    ...current,
+    delivery_options: current.delivery_options.includes(option)
+      ? current.delivery_options.filter(item => item !== option)
+      : [...current.delivery_options, option],
+  }));
+
   const canSubmit = Boolean(
     !saving
     && !loading
     && !loadError
     && coordinates
-    && address.trim()
+    && details.street.trim()
     && verificationStatus === 'valid'
     && verifiedMatch,
   );
 
+  const status = <div className="addr-status" aria-live="polite">
+    {verificationStatus === 'checking' && <span className="addr-status__row"><BrandLoader size="sm" /> جاري التحقق من نطاق التوصيل...</span>}
+    {verificationStatus === 'valid' && verifiedMatch && <span className="addr-status__row is-ok"><Check size={16} aria-hidden="true" /> التوصيل متاح من {verifiedMatch.branch_name}</span>}
+    {verificationStatus === 'outside' && <span className="addr-status__row is-bad">المكان ده خارج نطاق التوصيل حاليًا.</span>}
+    {verificationStatus === 'error' && <span className="addr-status__row is-bad">
+      تعذر التحقق من التوصيل الآن.
+      <button type="button" className="addr-status__retry" onClick={() => { setError(''); setVerificationRetry(value => value + 1); }}>إعادة المحاولة</button>
+    </span>}
+  </div>;
+
+  if (loading || authLoading || loadError) {
+    return <CheckoutLayout step={2} showSteps={checkout && Boolean(user)} backTo={back} backLabel="رجوع">
+      {loadError
+        ? <div className="cart-alert" role="alert">{loadError}<Button variant="outline" onClick={() => navigate(back)}>رجوع</Button></div>
+        : <div className="cart-loading"><BrandLoader size="lg" /></div>}
+    </CheckoutLayout>;
+  }
+
+  // Step 1: the map fills the screen.
+  if (step === 'map' || !coordinates) {
+    return <div className="addr-map-page" dir="rtl">
+      <div className="addr-map-page__map">
+        <DeliveryMap
+          key={id || (user ? 'new-user' : 'guest')}
+          fullscreen
+          value={coordinates}
+          autoLocate={!coordinates && !id}
+          doneHint="الدبوس على باب البيت؟ اضغط تأكيد"
+          onChange={value => {
+            // Same point again, to about a metre (map resized, re-centred): nothing to re-check.
+            if (coordinates && Math.abs(coordinates.lat - value.lat) < 1e-5 && Math.abs(coordinates.lng - value.lng) < 1e-5) return;
+            setCoordinates(value);
+            setError('');
+            setVerifiedMatch(null);
+            setVerificationStatus('checking');
+          }}
+          onAddressResolved={setPlace}
+        />
+      </div>
+
+      <div className="addr-map-page__top">
+        <button
+          type="button"
+          className="addr-round-btn"
+          aria-label="رجوع"
+          onClick={() => (routeState.fromDetails ? navigate(-1) : navigate(back))}
+        >
+          <ArrowRight size={20} />
+        </button>
+        <PlaceSearch near={coordinates} onPick={found => setCoordinates({ lat: found.lat, lng: found.lng })} />
+      </div>
+
+      <div className="addr-map-page__sheet">
+        <div className="addr-map-page__place">
+          <span className="addr-map-page__icon"><MapPin size={20} /></span>
+          <div className="min-w-0">
+            <p className="addr-map-page__title">{required ? 'حدد عنوانك' : id ? 'تعديل موقع العنوان' : 'نوصل لك فين؟'}</p>
+            <p className="addr-map-page__street">{coordinates ? (place?.label || 'حرّك الخريطة لحد ما الدبوس ييجي على باب البيت') : 'بندوّر على موقعك…'}</p>
+          </div>
+        </div>
+        {coordinates && status}
+        <Button type="button" className="cart-primary addr-map-page__confirm" disabled={!coordinates || verificationStatus !== 'valid'} onClick={goToDetails}>
+          تأكيد الموقع
+        </Button>
+      </div>
+    </div>;
+  }
+
+  // Step 2: details and delivery instructions.
   return <CheckoutLayout step={2} showSteps={checkout && Boolean(user)} backTo={back} backLabel="رجوع">
     <div className="mb-5">
-      <h1 className="checkout-title">{required ? 'حدد عنوانك' : onboarding ? 'عنوان التوصيل' : id ? 'تعديل العنوان' : 'نوصل لك فين؟'}</h1>
+      <h1 className="checkout-title">{id ? 'تعديل العنوان' : 'تفاصيل العنوان'}</h1>
     </div>
 
-    {loading || authLoading ? <div className="cart-loading"><BrandLoader size="lg" /></div> : loadError ? <div className="cart-alert" role="alert">{loadError}<Button variant="outline" onClick={() => navigate(back)}>رجوع</Button></div> :
-      <form onSubmit={save} className={`address-form grid gap-6 lg:grid-cols-[1.25fr_.75fr] ${typing ? 'is-typing' : ''}`} aria-busy={saving || verificationStatus === 'checking'}>
-        <section className="rounded-3xl border border-gray-200 bg-white p-4 sm:p-6">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="rounded-xl bg-green-50 p-2.5 text-primary"><MapPin size={20} /></div>
-            <h2 className="font-bold">حدد موقعك</h2>
+    <form onSubmit={save} className={`address-form addr-details ${typing ? 'addr-typing' : ''}`} aria-busy={saving || verificationStatus === 'checking'}
+      onFocus={event => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) setTyping(true); }}
+      onBlur={() => setTyping(false)}
+    >
+      <section className="addr-card addr-preview">
+        <MapPreview value={coordinates} />
+        <div className="addr-preview__row">
+          <div className="min-w-0">
+            <p className="addr-preview__label">موقع التوصيل</p>
+            <p className="addr-preview__text">{place?.label || details.street || 'المكان اللي حددته على الخريطة'}</p>
           </div>
-          <DeliveryMap
-            key={id || (user ? 'new-user' : 'guest')}
-            value={coordinates}
-            autoLocate={!coordinates && !id}
-            onChange={value => {
-              setCoordinates(value);
-              setError('');
-              setVerifiedMatch(null);
-              setVerificationStatus('checking');
-            }}
-            onAddressResolved={resolved => {
-              if (!addressEdited && resolved) setAddress(resolved);
-            }}
-          />
-        </section>
-
-        <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-bold mb-1">تفاصيل العنوان والملاحظات</h2>
-          <p className="mb-4 text-sm text-gray-500">اكتب أي حاجة تساعد المندوب يوصلك أسرع.</p>
-          <label htmlFor="delivery-details" className="block font-medium mb-2">العنوان بالتفصيل</label>
-          <textarea
-            id="delivery-details"
-            value={address}
-            onChange={event => {
-              setAddress(event.target.value);
-              setAddressEdited(true);
-              setError('');
-            }}
-            onFocus={event => {
-              setTyping(true);
-              // After the keyboard opens, bring the box (not the map) into view.
-              const box = event.currentTarget;
-              window.setTimeout(() => box.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
-            }}
-            onBlur={() => setTyping(false)}
-            rows={4}
-            maxLength={1000}
-            required
-            placeholder="الشارع، رقم البيت، الدور، الشقة أو علامة مميزة"
-            className="w-full rounded-xl border p-3 text-base leading-7"
-            aria-describedby={error ? 'address-error' : 'delivery-verification-status'}
-          />
-
-          <div id="delivery-verification-status" className="mt-4" aria-live="polite">
-            {verificationStatus === 'checking' && (
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <BrandLoader size="sm" />
-                <span>جاري التحقق من نطاق التوصيل...</span>
-              </div>
-            )}
-            {verificationStatus === 'valid' && verifiedMatch && (
-              <p className="text-sm font-medium text-green-700">
-                التوصيل متاح لهذا العنوان عبر {verifiedMatch.branch_name}.
-              </p>
-            )}
-            {verificationStatus === 'outside' && (
-              <p className="text-sm font-medium text-red-700">العنوان خارج نطاق التوصيل حاليًا.</p>
-            )}
-            {verificationStatus === 'error' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium text-red-700">تعذر التحقق من التوصيل الآن.</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setError('');
-                    setVerificationRetry(value => value + 1);
-                  }}
-                >
-                  إعادة المحاولة
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {error && <p id="address-error" className="text-sm text-red-700 mt-4" role="alert">{error}</p>}
-          <Button type="submit" disabled={!canSubmit} className="address-desktop-submit cart-primary mt-5">{saving ? <BrandLoader size="sm" tone="onGreen" /> : saveLabel}</Button>
-        </section>
-
-        <div className="address-mobile-action" aria-label="تأكيد عنوان التوصيل">
-          <Button type="submit" disabled={!canSubmit} className="cart-primary">{saving ? <BrandLoader size="sm" tone="onGreen" /> : saveLabel}</Button>
+          <button type="button" className="addr-preview__edit" onClick={goToMap}><Pencil size={15} /> تعديل الموقع</button>
         </div>
-      </form>}
+        {status}
+      </section>
+
+      <section className="addr-card">
+        <h2 className="addr-card__title">نوع المكان</h2>
+        <div className="addr-chips" role="radiogroup" aria-label="نوع المكان">
+          {PLACE_TYPES.map(type => (
+            <button key={type.id} type="button" role="radio" aria-checked={details.place_type === type.id}
+              className={`addr-chip ${details.place_type === type.id ? 'is-on' : ''}`} onClick={() => update('place_type', type.id)}>
+              {type.label}
+            </button>
+          ))}
+        </div>
+
+        <label className="addr-field">
+          <span>الشارع / المنطقة <em>*</em></span>
+          <input value={details.street} maxLength={200} required placeholder="مثلاً: شارع الجمهورية"
+            onChange={event => { update('street', event.target.value); setStreetEdited(true); }} />
+        </label>
+
+        <div className="addr-grid-3">
+          <label className="addr-field">
+            <span>{details.place_type === 'home' ? 'رقم البيت' : 'رقم العمارة'}</span>
+            <input value={details.building} maxLength={40} inputMode="text" onChange={event => update('building', event.target.value)} />
+          </label>
+          {details.place_type !== 'home' && <label className="addr-field">
+            <span>الدور</span>
+            <input value={details.floor} maxLength={20} inputMode="text" onChange={event => update('floor', event.target.value)} />
+          </label>}
+          {details.place_type !== 'home' && <label className="addr-field">
+            <span>{details.place_type === 'work' ? 'المكتب' : 'الشقة'}</span>
+            <input value={details.apartment} maxLength={20} inputMode="text" onChange={event => update('apartment', event.target.value)} />
+          </label>}
+        </div>
+
+        <label className="addr-field">
+          <span>علامة مميزة</span>
+          <input value={details.landmark} maxLength={200} placeholder="مثلاً: جنب الصيدلية، قدام المسجد"
+            onChange={event => update('landmark', event.target.value)} />
+        </label>
+
+        {user && <label className="addr-field">
+          <span>اسم العنوان</span>
+          <input value={details.label} maxLength={40} placeholder="البيت، الشغل، بيت ماما…" onChange={event => update('label', event.target.value)} />
+        </label>}
+      </section>
+
+      <section className="addr-card">
+        <h2 className="addr-card__title">إرشادات للمندوب <small>(اختياري)</small></h2>
+        <div className="addr-chips">
+          {DELIVERY_OPTIONS.map(option => {
+            const on = details.delivery_options.includes(option.id);
+            return <button key={option.id} type="button" aria-pressed={on} className={`addr-chip ${on ? 'is-on' : ''}`} onClick={() => toggleOption(option.id)}>
+              {on && <Check size={14} aria-hidden="true" />}{option.label}
+            </button>;
+          })}
+        </div>
+        <label className="addr-field">
+          <span className="sr-only">إرشادات تانية للمندوب</span>
+          <textarea value={details.delivery_instructions} maxLength={300} rows={3}
+            placeholder="أي حاجة تانية تساعد المندوب يوصلك (مثلاً: الباب الجانبي، العمارة اللي ورا الجامع)"
+            onChange={event => update('delivery_instructions', event.target.value)} />
+        </label>
+      </section>
+
+      {error && <p id="address-error" className="text-sm text-red-700" role="alert">{error}</p>}
+      <Button type="submit" disabled={!canSubmit} className="address-desktop-submit cart-primary">{saving ? <BrandLoader size="sm" tone="onGreen" /> : saveLabel}</Button>
+
+      <div className="address-mobile-action" aria-label="حفظ العنوان">
+        <Button type="submit" disabled={!canSubmit} className="cart-primary">{saving ? <BrandLoader size="sm" tone="onGreen" /> : saveLabel}</Button>
+      </div>
+    </form>
   </CheckoutLayout>;
 }
