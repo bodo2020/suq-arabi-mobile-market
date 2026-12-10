@@ -1,0 +1,14 @@
+{
+  // Customer web app «سوبر ماركو» on Cloudflare (free): https://shop.super-marko.workers.dev
+  // Static files only (no Worker code), so requests are free and unlimited on the Workers Free plan.
+  // Deploy: npm run build && npx wrangler deploy   (the Android app is built separately; see ANDROID-RELEASE.md)
+  "name": "shop",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist",
+    // React Router: any unknown path serves index.html, so deep links and refreshes work.
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}
