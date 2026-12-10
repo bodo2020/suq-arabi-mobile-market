@@ -19,6 +19,11 @@ Pull requests that touch the iOS files, pushes to `main`, and manual runs build 
 the iPhone simulator, launch it, and save `1-launch.png`, `2-home.png` and the simulator
 app zip as the run's artifact. This proves the iOS project compiles and opens.
 
+The artifact also has `SuperMarko-<version>-<build>-unsigned.ipa`. An iPhone cannot install
+it as is (sending it on WhatsApp does not work). It can be re-signed and installed from a
+Windows PC with the iPhone on a cable using Sideloadly and an Apple ID; with a free Apple ID
+the app stops opening after 7 days. For friends and customers use TestFlight below.
+
 ## TestFlight / App Store (needs the Apple Developer Program)
 
 Once, by the account owner:

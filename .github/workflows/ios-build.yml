@@ -65,6 +65,22 @@ jobs:
       - name: Show Xcode
         run: xcodebuild -version
 
+      # The first boot of a fresh simulator takes several minutes: start it now so it
+      # is ready by the time the app is built.
+      - name: Start an iPhone simulator
+        continue-on-error: true
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']
+          runtimes = sorted((k for k in devices if 'iOS' in k), key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
+          phones = [d for d in devices[runtimes[-1]] if d['name'].startswith('iPhone')]
+          pro = [d for d in phones if 'Pro Max' in d['name']] or phones
+          print(pro[-1]['udid'])
+          ")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
       - name: Install dependencies
         run: npm ci
 
@@ -89,35 +105,60 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build | tail -n 200
 
-      - name: Launch on a simulator and take screenshots
+      - name: Launch on the simulator and take screenshots
         continue-on-error: true
         run: |
+          set -e
           mkdir -p ios-output
+          test -n "$SIM_UDID"
           APP="build/ios-sim/Build/Products/Release-iphonesimulator/App.app"
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          devices = json.load(sys.stdin)['devices']
-          runtimes = sorted((k for k in devices if 'iOS' in k), key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
-          phones = [d for d in devices[runtimes[-1]] if d['name'].startswith('iPhone')]
-          pro = [d for d in phones if 'Pro Max' in d['name']] or phones
-          print(pro[-1]['udid'])
-          ")
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          xcrun simctl bootstatus "$SIM_UDID" -b > /dev/null
+          xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$SIM_UDID" "$APP"
+          xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID"
           sleep 4
-          xcrun simctl io "$UDID" screenshot ios-output/1-launch.png
-          sleep 30
-          xcrun simctl io "$UDID" screenshot ios-output/2-home.png
-          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/1-launch.png
+          sleep 20
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/2-home.png
+          sleep 25
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/3-later.png
+          xcrun simctl shutdown "$SIM_UDID" || true
+          # Small JPEG copies printed into the log, so the screenshots can be checked
+          # without downloading the artifact.
+          for f in ios-output/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out "$RUNNER_TEMP/$(basename "$f" .png).jpg" > /dev/null
+            echo "SCREENSHOT-BEGIN $(basename "$f")"
+            base64 -b 76 -i "$RUNNER_TEMP/$(basename "$f" .png).jpg"
+            echo "SCREENSHOT-END"
+          done
 
       - name: Zip simulator app
         run: |
           mkdir -p ios-output
           VERSION=$(node -p "require('./ios-release.json').versionName")
           ditto -c -k --keepParent build/ios-sim/Build/Products/Release-iphonesimulator/App.app "ios-output/SuperMarko-${VERSION}-${IOS_BUILD_NUMBER}-simulator.zip"
+
+      # Not signed: installable only after re-signing with an Apple ID (e.g. Sideloadly
+      # on Windows; a free Apple ID works but the app stops opening after 7 days).
+      - name: Build unsigned iPhone app (.ipa for sideloading)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-unsigned \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -n 100
+          VERSION=$(node -p "require('./ios-release.json').versionName")
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" ios-output
+          cp -R build/ios-unsigned/Build/Products/Release-iphoneos/App.app "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/ios-output/SuperMarko-${VERSION}-${IOS_BUILD_NUMBER}-unsigned.ipa" Payload)
+          ls -la ios-output
 
       - name: Upload simulator build and screenshots
         uses: actions/upload-artifact@v4
