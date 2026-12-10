@@ -23,17 +23,20 @@
     "test:cart-empty": "node scripts/test-cart-empty-state.mjs",
     "test:brand-motion": "node scripts/test-brand-micro-motion.mjs",
     "test:checkout-recovery": "node scripts/test-checkout-ambiguous-result.mjs",
-    "test:credit-account": "node --experimental-strip-types scripts/test-credit-account.mjs"
+    "test:credit-account": "node --experimental-strip-types scripts/test-credit-account.mjs",
+    "test:app-links": "node scripts/test-app-links.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "8.2.2",
     "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.0.0",
     "@capacitor/geolocation": "^8.0.0",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.0.0",
     "@capacitor/network": "^8.0.1",
     "@capacitor/push-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.3",
     "@capacitor/status-bar": "^8.0.0",
     "@capawesome/capacitor-app-update": "^8.1.1",
     "@capgo/capacitor-updater": "^8.54.0",

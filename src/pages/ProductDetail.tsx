@@ -816,24 +816,14 @@ const ProductDetail = () => {
 
   const handleShare = async () => {
     if (!product) return;
-    const { getCurrentUrl } = await import('@/utils/urlUtils');
-    const shareUrl = getCurrentUrl();
-
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: displayName, text: product.description || '', url: shareUrl });
-        return;
-      } catch (error) {
-        if ((error as { name?: string })?.name === 'AbortError') return;
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast({ title: 'تم النسخ', description: 'تم نسخ رابط المنتج.' });
-    } catch {
-      toast({ title: 'تعذر النسخ', description: 'حاول مرة تانية.', variant: 'destructive' });
-    }
+    const [{ getCurrentUrl }, { shareLink }] = await Promise.all([
+      import('@/utils/urlUtils'),
+      import('@/lib/shareLink'),
+    ]);
+    // https://shop.super-marko.workers.dev/product/<id>: opens in the app when it is installed.
+    const result = await shareLink({ title: displayName, text: `${displayName} على سوبر ماركو`, url: getCurrentUrl() });
+    if (result === 'copied') toast({ title: 'تم النسخ', description: 'تم نسخ رابط المنتج.' });
+    if (result === 'failed') toast({ title: 'تعذر النسخ', description: 'حاول مرة تانية.', variant: 'destructive' });
   };
 
   const goToImage = (direction: 1 | -1) => {

@@ -6,6 +6,7 @@ import PushNotificationsBootstrap from './components/PushNotificationsBootstrap'
 import NativeStatusBarSync from './components/NativeStatusBarSync';
 import AppUpdatePrompt from './components/AppUpdatePrompt';
 import AndroidAppBanner from './components/AndroidAppBanner';
+import AppLinkBridge from './components/AppLinkBridge';
 import { NavigationBridge } from './lib/appNavigation';
 import CustomerNotificationRealtimeBridge from './components/CustomerNotificationRealtimeBridge';
 import NetworkStatus from './components/NetworkStatus';
@@ -147,6 +148,7 @@ function App() {
           <CartProvider>
             <BrowserRouter>
               <NavigationBridge />
+              <AppLinkBridge />
               <NetworkStatus />
               <BrandIntro />
               <BrandPullToRefresh />

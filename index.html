@@ -47,6 +47,60 @@
       }
     </style>
 
+    <!--
+      Android phone browsers: send the visitor to Google Play to install the app.
+      When the app is installed, Android opens shop links in the app by itself (App Links,
+      public/.well-known/assetlinks.json), so this page only loads for people without it.
+      Not inside the app, not on iPhone/desktop, not for search engines, and never again after
+      "كمّل من الموقع" (or a link with ?web=1). src/main.tsx waits until the visitor chooses the website.
+    -->
+    <style>
+      #marko-get-app { display: none; }
+      html.marko-get-app #root { display: none; }
+      html.marko-get-app #marko-get-app {
+        position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px; padding: 32px 24px;
+        background: #005931; color: #fff; text-align: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      }
+      #marko-get-app img { width: 96px; height: 96px; }
+      #marko-get-app h1 { margin: 0; font-size: 22px; font-weight: 800; }
+      #marko-get-app p { margin: 0; max-width: 320px; font-size: 15px; line-height: 1.7; opacity: .9; }
+      #marko-get-app a, #marko-get-app button {
+        display: block; width: 100%; max-width: 320px; box-sizing: border-box; border-radius: 16px;
+        padding: 14px 16px; font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer;
+      }
+      #marko-get-app a { background: #FFC120; color: #00331c; border: 0; }
+      #marko-get-app button { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.55); }
+    </style>
+    <script>
+      (function () {
+        try {
+          var ua = navigator.userAgent || '';
+          if (!/Android/i.test(ua)) return;
+          if (/ElmadawyCustomer\//.test(ua) || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) return;
+          if (/bot|crawl|spider|slurp|google|lighthouse|headless|facebookexternalhit|whatsapp/i.test(ua)) return;
+          var host = location.hostname;
+          if (host === 'localhost' || host === '127.0.0.1' || /\.local$/.test(host)) return;
+          if (/^\/(update-password|delete-account|privacy)/.test(location.pathname)) return;
+          var STAY = 'marko:stay-on-web';
+          if (/(^|[?&])web=1(&|$)/.test(location.search.slice(1))) { localStorage.setItem(STAY, '1'); return; }
+          if (localStorage.getItem(STAY) === '1') return;
+
+          var play = 'https://play.google.com/store/apps/details?id=com.elmadawy.market.customer&referrer='
+            + encodeURIComponent('utm_source=shop_link&utm_medium=web');
+          window.__markoGetApp = { active: true, start: null, play: play, stayKey: STAY };
+          document.documentElement.classList.add('marko-get-app');
+
+          // Straight to Google Play once per tab; coming back shows the buttons instead of bouncing again.
+          var SENT = 'marko:get-app-sent';
+          if (sessionStorage.getItem(SENT) !== '1') {
+            sessionStorage.setItem(SENT, '1');
+            location.replace(play);
+          }
+        } catch (e) { /* storage blocked or similar: just show the website */ }
+      })();
+    </script>
     <script>try{var t=localStorage.getItem('sm-theme');if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark'}}catch(e){}</script>
     <!-- Execute badge hiding function immediately -->
     <script>
@@ -95,6 +149,28 @@
   </head>
 
   <body>
+    <div id="marko-get-app" dir="rtl" lang="ar">
+      <img src="/brand/super-marko-mark-on-green.svg" alt="" />
+      <h1>سوبر ماركو أسهل على التطبيق</h1>
+      <p>حمّل التطبيق من جوجل بلاي، وبعد كده أي لينك من سوبر ماركو هيفتح في التطبيق على طول.</p>
+      <a id="marko-get-app-play" href="https://play.google.com/store/apps/details?id=com.elmadawy.market.customer">حمّل التطبيق من جوجل بلاي</a>
+      <button id="marko-get-app-web" type="button">كمّل من الموقع</button>
+    </div>
+    <script>
+      (function () {
+        var g = window.__markoGetApp;
+        if (!g) return;
+        var play = document.getElementById('marko-get-app-play');
+        if (play) play.href = g.play;
+        var web = document.getElementById('marko-get-app-web');
+        if (web) web.addEventListener('click', function () {
+          try { localStorage.setItem(g.stayKey, '1'); } catch (e) { /* keep it for this visit only */ }
+          g.active = false;
+          document.documentElement.classList.remove('marko-get-app');
+          if (typeof g.start === 'function') g.start();
+        });
+      })();
+    </script>
     <div id="root"></div>
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>

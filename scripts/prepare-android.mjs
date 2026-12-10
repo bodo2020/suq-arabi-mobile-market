@@ -100,6 +100,27 @@ if (!manifest.includes('android.speech.action.RECOGNIZE_SPEECH')) {
   );
 }
 
+// Shop links open the app (Android App Links): https://shop.super-marko.workers.dev/... taps in WhatsApp,
+// Messages, ... go straight into the app when it is installed, without a "open with" question. Android checks
+// https://shop.super-marko.workers.dev/.well-known/assetlinks.json (public/.well-known) for the app's signing
+// key; src/components/AppLinkBridge.tsx then opens the same page in the app.
+const appLinkHost = 'shop.super-marko.workers.dev';
+if (!manifest.includes(`android:host="${appLinkHost}"`)) {
+  const appLinkFilter = `
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appLinkHost}" />
+            </intent-filter>`;
+  const activityPattern = /(<activity\b[^>]*android:name="(?:\.|com\.elmadawy\.market\.customer\.)MainActivity"[\s\S]*?<\/intent-filter>)/;
+  if (!activityPattern.test(manifest)) {
+    throw new Error('MainActivity with its launcher intent-filter was not found in AndroidManifest.xml; shop links could not be added.');
+  }
+  manifest = manifest.replace(activityPattern, `$1${appLinkFilter}`);
+}
+
 await writeFile(manifestPath, manifest, 'utf8');
 
 let styles;

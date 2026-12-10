@@ -37,3 +37,13 @@ The file to upload is copied to **`Desktop\Super Marko releases\SuperMarko-<vers
 
 Increase `versionCode` (1 → 2 → 3 …) in `android-release.json`, and update `versionName`
 (what customers see, e.g. `1.0.1`). Play rejects a bundle whose `versionCode` was used before.
+
+## 4. Shop links open the app (Android App Links)
+
+`https://shop.super-marko.workers.dev/...` links (product shares included) open the installed app directly:
+
+- The app declares the host with `android:autoVerify="true"` (added by `scripts/prepare-android.mjs`); `src/components/AppLinkBridge.tsx` opens the same page in the app (`@capacitor/app` launch URL / `appUrlOpen`).
+- Android checks `https://shop.super-marko.workers.dev/.well-known/assetlinks.json` (`public/.well-known/assetlinks.json`) when the app is installed or updated. It lists the Play App Signing keys (Play Console › Test and release › App integrity › App signing, incl. the "Digital Asset Links JSON" snippet) and the upload key (so test APKs from `Desktop\APK builds` work too). If Play's signing key changes, add the new SHA-256 there and redeploy the website.
+- **Deploy the website before publishing a release with this feature** (`npm run build && npx wrangler deploy`), or Android cannot verify the link and opens it in the browser.
+- Without the app, Android browsers on the website go to Google Play (inline script in `index.html`; `?web=1` or "كمّل من الموقع" keeps the website).
+- Check on a phone: `adb shell pm get-app-links com.elmadawy.market.customer` should show `shop.super-marko.workers.dev: verified`.

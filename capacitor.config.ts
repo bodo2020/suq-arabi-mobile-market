@@ -18,6 +18,11 @@ const config: CapacitorConfig = {
     },
     // Live updates (Capgo) stay off until a channel is configured; see
     // src/lib/liveUpdates.ts. No calls to Capgo servers while off.
+    // Shop links that open the app (appUrlOpen, see src/components/AppLinkBridge.tsx).
+    // Back is handled by MainActivity (WebView history, then the exit question).
+    App: {
+      disableBackButtonHandler: true,
+    },
     CapacitorUpdater: {
       autoUpdate: false,
       statsUrl: '',
