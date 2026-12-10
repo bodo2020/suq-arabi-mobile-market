@@ -5,5 +5,7 @@
   "compatibility_date": "2026-12-10",
   // Workers Cache: a fresh hit is answered by Cloudflare without running the Worker (no CPU time; still one request).
   "cache": { "enabled": true },
+  // Product images are copied here on first request and read from here after that (R2 egress is free).
+  "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "super-marko-assets" }],
   "workers_dev": true
 }
