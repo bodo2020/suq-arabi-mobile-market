@@ -12,7 +12,11 @@
      WebViews); iOS and browsers use env(). */
   --safe-area-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
   --safe-area-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
-  --safe-area-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  /* Some Android phones report a 0 bottom inset while the back/home/recents
+     buttons are drawn over the page. The app measures the navigation bar
+     itself (android-native/NavigationBarInset.java) as --native-nav-bottom;
+     take whichever is larger so nothing sits under the system buttons. */
+  --safe-area-bottom: max(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)), var(--native-nav-bottom, 0px));
   --safe-area-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --top-nav-height: 68px;
   --top-nav-gap: 12px;

@@ -31,7 +31,7 @@ const MainLayout: React.FC<{children:React.ReactNode; hideBottomNav?:boolean}> =
   lastNavIndex = activeIndex;
   return () => window.cancelAnimationFrame(frame);
  }, [activeIndex]);
- return <div className={`app-main-layout min-h-screen bg-[#f6f8f7] ${hideBottomNav?'pb-6':'pb-24 md:pb-0'}`} dir="rtl"><NetworkStatusBar/><main>{children}</main>{mobile&&!hideBottomNav&&(
+ return <div className={`app-main-layout min-h-screen bg-[#f6f8f7] ${hideBottomNav?'pb-[calc(1.5rem+var(--safe-area-bottom))]':'pb-[calc(6rem+var(--safe-area-bottom))] md:pb-0'}`} dir="rtl"><NetworkStatusBar/><main>{children}</main>{mobile&&!hideBottomNav&&(
   <nav className="bottom-nav" aria-label="التنقل السفلي">
    {/* Green bubble that slides behind the current tab. */}
    <span aria-hidden="true" className={`bottom-nav__indicator ${activeIndex < 0 ? 'is-hidden' : ''}`} style={{ '--i': Math.max(0, bubbleIndex) } as React.CSSProperties} />

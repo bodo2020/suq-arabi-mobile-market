@@ -887,7 +887,7 @@ const ProductDetail = () => {
                 <div className="skeleton-shimmer h-4 w-2/3" />
               </div>
             </div>
-            <div className="shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+            <div className="shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,var(--safe-area-bottom))] pt-3">
               <div className="skeleton-shimmer h-12 rounded-2xl" />
             </div>
           </div>
@@ -1268,7 +1268,7 @@ const ProductDetail = () => {
               </React.Suspense>
             )}
           </div>
-          <footer className="shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+          <footer className="shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,var(--safe-area-bottom))] pt-3">
             {showSkeleton ? <div className="skeleton-shimmer h-12 rounded-2xl" /> : outOfStock ? reminderControl : weighted ? weightedPurchaseControl : piecePurchaseControl}
           </footer>
         </section>
