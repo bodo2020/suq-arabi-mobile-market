@@ -104,7 +104,7 @@ function ProductSwipePeek({
         </span>
       </span>
 
-      <span className="flex w-full shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+      <span className="flex w-full shrink-0 border-t border-slate-100 bg-white px-4 pb-[max(12px,var(--safe-area-bottom))] pt-3">
         <span className="flex h-12 w-full items-center justify-center rounded-2xl bg-[#eef7f1] text-xs font-bold text-[#005931]">
           اسحب لعرض المنتج
         </span>

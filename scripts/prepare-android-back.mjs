@@ -28,6 +28,9 @@ public class MainActivity extends BridgeActivity {
         // After super.onCreate: Capacitor switches from the splash theme there, and
         // touching the window earlier would keep the splash theme's title bar.
         EdgeToEdge.enable(this);
+        // Phones that report no bottom inset while drawing back/home/recents over the
+        // page: measure the navigation bar ourselves, see android-native/NavigationBarInset.java
+        NavigationBarInset.install(this, getBridge());
 
         // Android draws its own scroll indicator (and on some phones a light
         // track) on the WebView, even with CSS scrollbars hidden; it showed as
@@ -73,6 +76,7 @@ public class MainActivity extends BridgeActivity {
 await writeFile(mainActivityPath, mainActivity, 'utf8');
 await copyFile('android-native/SmsCodePlugin.java', path.join(path.dirname(mainActivityPath), 'SmsCodePlugin.java'));
 await copyFile('android-native/VoiceSearchPlugin.java', path.join(path.dirname(mainActivityPath), 'VoiceSearchPlugin.java'));
+await copyFile('android-native/NavigationBarInset.java', path.join(path.dirname(mainActivityPath), 'NavigationBarInset.java'));
 // SmsCodePlugin needs Google's SMS Retriever / User Consent library. Release builds also get it from
 // prepare-android-release.mjs; adding it here keeps every build (CI debug APK included) compiling.
 const appGradlePath = 'android/app/build.gradle';

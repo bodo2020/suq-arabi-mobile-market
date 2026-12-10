@@ -186,7 +186,7 @@
 }
 .brand-cart-feedback {
   position: fixed;
-  bottom: calc(94px + env(safe-area-inset-bottom,0px));
+  bottom: calc(94px + var(--safe-area-bottom, 0px));
   right: 15px;
   z-index: 180;
   pointer-events: none;
