@@ -20,8 +20,8 @@ cd cloudflare/asset-cdn
 npx wrangler deploy
 ```
 
-Then build the customer app with `VITE_ASSET_CDN_BASE=https://super-marko-assets.<account>.workers.dev`
-(no trailing slash). Without it the app loads everything from Supabase as before.
+Deployed at `https://super-marko-assets.super-marko.workers.dev`. Production builds read `VITE_ASSET_CDN_BASE` from
+`.env.production` in the repo root; remove that line to load everything from Supabase as before.
 
 ## Limits and fallback
 
