@@ -1,5 +1,6 @@
 import { productCardImage } from '@/lib/productCardImage';
 import { cachedImageUrl, isDiskCacheable, saveImageToDisk } from '@/lib/imageDiskCache';
+import { edgeAssetUrl, edgeImageFailed, edgeImageLoaded, isEdgeAssetUrl } from '@/lib/edgeAssets';
 import type { ProductPreview } from '@/lib/productBrowsing';
 
 /**
@@ -57,10 +58,17 @@ function decodeImage(url: string): Promise<boolean> {
     };
     let fromDisk = false;
     image.onload = () => {
+      if (isEdgeAssetUrl(image.src)) edgeImageLoaded();
       if (!fromDisk) saveImageToDisk(url);
       markReady();
     };
     image.onerror = () => {
+      // The Cloudflare copy failed: the same picture straight from Supabase.
+      if (isEdgeAssetUrl(image.src)) {
+        edgeImageFailed();
+        start(url);
+        return;
+      }
       entries.delete(url);
       failedAt.set(url, Date.now());
       while (failedAt.size > MAX_PREPARED_IMAGES) {
@@ -78,10 +86,10 @@ function decodeImage(url: string): Promise<boolean> {
     if (isDiskCacheable(url)) {
       void cachedImageUrl(url).then(hit => {
         fromDisk = Boolean(hit);
-        start(hit || url);
+        start(hit || edgeAssetUrl(url));
       });
     } else {
-      start(url);
+      start(edgeAssetUrl(url));
     }
   });
   entries.set(url, entry);

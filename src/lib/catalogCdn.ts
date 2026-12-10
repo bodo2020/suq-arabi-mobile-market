@@ -7,6 +7,7 @@
  * unknown page, limit too big, network error): the caller then uses the API as before.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { fetchStorageAsset } from '@/lib/edgeAssets';
 
 const BASE = "https://qzvpayjaadbmpayeglon.supabase.co/storage/v1/object/public/catalog-cdn";
 const MANIFEST_TTL_MS = 60_000;
@@ -19,7 +20,8 @@ let manifestCache: { branchId: string; at: number; manifest: Manifest | null } |
 const pageCache = new Map<string, Promise<unknown[]>>();
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  // Through the Cloudflare asset CDN when it is on (falls back to Supabase by itself).
+  const res = await fetchStorageAsset(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`CDN ${res.status}`);
   return res.json() as Promise<T>;
 }

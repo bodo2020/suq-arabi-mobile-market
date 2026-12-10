@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchStorageAsset } from '@/lib/edgeAssets';
 
 /**
  * Product/banner images kept on the phone (Cache Storage), so a card that was
@@ -80,7 +81,7 @@ function pump() {
         const cache = await openCache();
         if (await cache.match(url)) return;
         // Usually answered by the HTTP cache right after the <img> loaded it.
-        const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        const response = await fetchStorageAsset(url, { mode: 'cors', credentials: 'omit' });
         const type = response.headers.get('content-type') || '';
         if (response.ok && type.startsWith('image/')) await cache.put(url, response);
       } catch {
@@ -155,7 +156,7 @@ export async function storeImageForLater(url: string): Promise<'had' | 'saved' |
   try {
     const cache = await openCache();
     if (await cache.match(url)) return 'had';
-    const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    const response = await fetchStorageAsset(url, { mode: 'cors', credentials: 'omit' });
     const type = response.headers.get('content-type') || '';
     if (!response.ok || !type.startsWith('image/')) return 'skipped';
     await cache.put(url, response);

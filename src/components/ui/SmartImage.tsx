@@ -1,5 +1,6 @@
 import React, { ImgHTMLAttributes, useEffect, useRef, useState } from 'react';
 import { saveImageToDisk, useDiskCachedImage } from '@/lib/imageDiskCache';
+import { edgeAssetUrl, edgeImageFailed, edgeImageLoaded, isEdgeAssetUrl } from '@/lib/edgeAssets';
 
 interface SmartImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   src?: string | null;
@@ -67,6 +68,11 @@ const SmartImage: React.FC<SmartImageProps> = ({
   useEffect(() => setSkipDisk(false), [finalSource]);
   const displaySource = useDiskCachedImage(finalSource, shouldLoad && !skipDisk);
   const fromDisk = Boolean(displaySource && displaySource !== finalSource);
+  // Network images come through the Cloudflare asset CDN when it is on; a failed CDN copy is retried straight from
+  // Supabase without using up a retry.
+  const [edgeFailed, setEdgeFailed] = useState(false);
+  useEffect(() => setEdgeFailed(false), [finalSource]);
+  const imageSource = fromDisk || edgeFailed ? displaySource : edgeAssetUrl(displaySource);
 
   return (
     <span ref={hostRef} className="relative block h-full w-full overflow-hidden bg-white">
@@ -75,16 +81,21 @@ const SmartImage: React.FC<SmartImageProps> = ({
       {!loaded && <span className="absolute inset-0 bg-gradient-to-br from-slate-50 via-white to-slate-100" aria-hidden="true" />}
       {shouldLoad && displaySource && (
         <img
-          key={`${displaySource}:${attempt}`}
-          src={displaySource}
+          key={`${imageSource}:${attempt}`}
+          src={imageSource ?? undefined}
           alt={alt}
           decoding="async"
           loading="eager"
           onLoad={() => {
+            if (isEdgeAssetUrl(imageSource)) edgeImageLoaded();
             setLoaded(true);
             if (!fromDisk) saveImageToDisk(finalSource);
           }}
-          onError={() => (fromDisk ? setSkipDisk(true) : retry())}
+          onError={() => {
+            if (fromDisk) { setSkipDisk(true); return; }
+            if (isEdgeAssetUrl(imageSource)) { edgeImageFailed(); setEdgeFailed(true); return; }
+            retry();
+          }}
           className={`${className} transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none ${loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.04]'}`}
           {...props}
         />
