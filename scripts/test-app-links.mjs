@@ -10,9 +10,11 @@ import os from 'node:os';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = await mkdtemp(path.join(os.tmpdir(), 'app-links-'));
 const entry = path.join(tmp, 'entry.ts');
+// JSON.stringify keeps Windows paths (C:\...) valid inside the import strings.
+const src = file => JSON.stringify(path.join(root, 'src', file));
 await writeFile(entry, `
-  export { appPathFromLink } from '${root}/src/lib/appLinks.ts';
-  export { getBaseUrl, getCurrentUrl, PUBLIC_SITE_URL } from '${root}/src/utils/urlUtils.ts';
+  export { appPathFromLink } from ${src('lib/appLinks.ts')};
+  export { getBaseUrl, getCurrentUrl, PUBLIC_SITE_URL } from ${src('utils/urlUtils.ts')};
 `);
 const out = path.join(tmp, 'bundle.mjs');
 await build({
