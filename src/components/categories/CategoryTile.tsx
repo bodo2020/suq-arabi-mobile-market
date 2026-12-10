@@ -1,12 +1,18 @@
 import { useState, type CSSProperties } from 'react';
 import { useDiskCachedImage } from '@/lib/imageDiskCache';
+import { edgeAssetUrl, edgeImageFailed, edgeImageLoaded, isEdgeAssetUrl } from '@/lib/edgeAssets';
 import './category-tiles.css';
 
 function TileImage({ src, index }: { src: string; index: number }) {
   const resolved = useDiskCachedImage(src);
   const [failed, setFailed] = useState(false);
+  const [edgeFailed, setEdgeFailed] = useState(false);
   if (!resolved || failed) return null;
-  return <img src={resolved} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className={`cat-tile__img cat-tile__img--${index}`} draggable={false} />;
+  const shown = edgeFailed ? resolved : edgeAssetUrl(resolved);
+  const fromEdge = isEdgeAssetUrl(shown);
+  // A failed Cloudflare copy is retried straight from Supabase before giving up.
+  const onError = () => { if (fromEdge) { edgeImageFailed(); setEdgeFailed(true); } else setFailed(true); };
+  return <img key={shown} src={shown} alt="" loading="lazy" decoding="async" onLoad={fromEdge ? edgeImageLoaded : undefined} onError={onError} className={`cat-tile__img cat-tile__img--${index}`} draggable={false} />;
 }
 
 type Props = {

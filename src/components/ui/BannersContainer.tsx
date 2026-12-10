@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { applyHeroTint, bannerTint } from '@/lib/heroTint';
 import { saveImageToDisk, useDiskCachedImage } from '@/lib/imageDiskCache';
+import { edgeAssetUrl, edgeImageFailed, edgeImageLoaded, isEdgeAssetUrl } from '@/lib/edgeAssets';
 import './hero-banner.css';
 
 interface BannerItem {
@@ -27,13 +28,22 @@ const BannerImage: React.FC<{ src: string; alt: string; eager: boolean }> = ({ s
   if (!display) return null;
   return (
     <img
-      src={display}
+      src={edgeAssetUrl(display)}
       alt={alt}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       draggable={false}
-      onLoad={() => { if (display === src) saveImageToDisk(src); }}
-      onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = src && display !== src ? src : '/placeholder.svg'; }}
+      onLoad={event => {
+        if (isEdgeAssetUrl(event.currentTarget.src)) edgeImageLoaded();
+        if (display === src) saveImageToDisk(src);
+      }}
+      onError={event => {
+        const img = event.currentTarget;
+        // The Cloudflare copy failed: the same picture straight from Supabase.
+        if (isEdgeAssetUrl(img.src)) { edgeImageFailed(); img.src = display; return; }
+        img.onerror = null;
+        img.src = src && display !== src ? src : '/placeholder.svg';
+      }}
     />
   );
 };

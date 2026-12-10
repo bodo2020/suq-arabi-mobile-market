@@ -1,0 +1,9 @@
+{
+  // Super Marko asset CDN: public Supabase Storage files served from Cloudflare's cache (see README.md).
+  "name": "super-marko-assets",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-10",
+  // Workers Cache: a fresh hit is answered by Cloudflare without running the Worker (no CPU time; still one request).
+  "cache": { "enabled": true },
+  "workers_dev": true
+}
