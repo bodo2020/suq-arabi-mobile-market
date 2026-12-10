@@ -24,6 +24,22 @@ const config: CapacitorConfig = {
       channelUrl: '',
     },
   },
+  ios: {
+    // Left out on iPhone:
+    // - ML Kit barcode scanning: iPhone uses the in-page camera reader
+    //   (src/lib/nativeBarcode.ts is Android-only), and ML Kit has no Swift
+    //   Package, so the iOS project stays on Swift Package Manager.
+    // - Push notifications: need an APNs key and the iOS Firebase setup
+    //   first; until then the app simply has no push on iPhone.
+    includePlugins: [
+      '@capacitor/geolocation',
+      '@capacitor/haptics',
+      '@capacitor/network',
+      '@capacitor/status-bar',
+      '@capawesome/capacitor-app-update',
+      '@capgo/capacitor-updater',
+    ],
+  },
   server: liveReloadUrl
     ? {
         url: liveReloadUrl,

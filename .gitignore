@@ -25,5 +25,6 @@ dist-ssr
 .env
 
 
-# Generated locally by `npx cap add android` / cap sync
+# Generated locally by `npx cap add android` / `npx cap add ios` / cap sync
 /android/
+/ios/

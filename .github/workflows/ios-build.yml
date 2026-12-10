@@ -1,0 +1,247 @@
+name: Customer iOS Build
+
+# Builds the iPhone app on a GitHub-hosted Mac (free for this public repo).
+# Every run: simulator build + launch screenshots, no Apple account needed.
+# Manual run with "upload_testflight": signed build uploaded to TestFlight,
+# using the App Store Connect API key secrets (see IOS-RELEASE.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_testflight:
+        description: 'Upload a signed build to TestFlight (needs the Apple secrets)'
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'scripts/prepare-ios.mjs'
+      - 'resources/ios/**'
+      - 'ios-release.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - 'index.html'
+      - '.github/workflows/ios-build.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/prepare-ios.mjs'
+      - 'resources/ios/**'
+      - 'ios-release.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/ios-build.yml'
+
+concurrency:
+  group: customer-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      IOS_BUILD_NUMBER: ${{ github.run_number }}
+      BUNDLE_ID: com.elmadawy.market.customer
+      # Push on iPhone needs an APNs key + iOS Firebase setup first (capacitor.config.ts).
+      VITE_NATIVE_PUSH_CONFIGURED: 'false'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      # The first boot of a fresh simulator takes several minutes: start it now so it
+      # is ready by the time the app is built.
+      - name: Start an iPhone simulator
+        continue-on-error: true
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices']
+          runtimes = sorted((k for k in devices if 'iOS' in k), key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
+          phones = [d for d in devices[runtimes[-1]] if d['name'].startswith('iPhone')]
+          pro = [d for d in phones if 'Pro Max' in d['name']] or phones
+          print(pro[-1]['udid'])
+          ")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build React app
+        run: npm run build
+
+      - name: Create and prepare iOS project
+        run: |
+          npx cap add ios
+          node scripts/prepare-ios.mjs
+
+      - name: Build for the iPhone simulator (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 200
+
+      - name: Launch on the simulator and take screenshots
+        continue-on-error: true
+        run: |
+          set -e
+          mkdir -p ios-output
+          test -n "$SIM_UDID"
+          APP="build/ios-sim/Build/Products/Release-iphonesimulator/App.app"
+          xcrun simctl bootstatus "$SIM_UDID" -b > /dev/null
+          xcrun simctl status_bar "$SIM_UDID" override --time 9:41 --batteryLevel 100 --cellularBars 4 || true
+          xcrun simctl install "$SIM_UDID" "$APP"
+          xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID"
+          sleep 4
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/1-launch.png
+          sleep 20
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/2-home.png
+          sleep 25
+          xcrun simctl io "$SIM_UDID" screenshot ios-output/3-later.png
+          xcrun simctl shutdown "$SIM_UDID" || true
+          # Small JPEG copies printed into the log, so the screenshots can be checked
+          # without downloading the artifact.
+          for f in ios-output/*.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$f" --out "$RUNNER_TEMP/$(basename "$f" .png).jpg" > /dev/null
+            echo "SCREENSHOT-BEGIN $(basename "$f")"
+            base64 -b 76 -i "$RUNNER_TEMP/$(basename "$f" .png).jpg"
+            echo "SCREENSHOT-END"
+          done
+
+      - name: Zip simulator app
+        run: |
+          mkdir -p ios-output
+          VERSION=$(node -p "require('./ios-release.json').versionName")
+          ditto -c -k --keepParent build/ios-sim/Build/Products/Release-iphonesimulator/App.app "ios-output/SuperMarko-${VERSION}-${IOS_BUILD_NUMBER}-simulator.zip"
+
+      # Not signed: installable only after re-signing with an Apple ID (e.g. Sideloadly
+      # on Windows; a free Apple ID works but the app stops opening after 7 days).
+      - name: Build unsigned iPhone app (.ipa for sideloading)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios-unsigned \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -n 100
+          VERSION=$(node -p "require('./ios-release.json').versionName")
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" ios-output
+          cp -R build/ios-unsigned/Build/Products/Release-iphoneos/App.app "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/ios-output/SuperMarko-${VERSION}-${IOS_BUILD_NUMBER}-unsigned.ipa" Payload)
+          ls -la ios-output
+
+      - name: Upload simulator build and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-marko-ios-${{ github.run_number }}
+          path: ios-output/
+          if-no-files-found: error
+          retention-days: 14
+
+      # ---- TestFlight (manual run only) ----
+      - name: Check Apple secrets
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          missing=""
+          [ -n "$APPLE_TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          [ -n "$ASC_KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$ASC_KEY" ] || missing="$missing APP_STORE_CONNECT_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see IOS-RELEASE.md)"
+            exit 1
+          fi
+
+      - name: Archive for the App Store
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          # Like Xcode Cloud: archive signed "to run locally"; Apple's cloud-managed
+          # distribution certificate signs it at export, so no .p12 is needed here.
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -derivedDataPath build/ios-device \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_IDENTITY=- \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            archive | tail -n 200
+
+      - name: Sign and upload to TestFlight
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_testflight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          set -o pipefail
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -n 200
+          rm -f "$KEY_PATH"
+          VERSION=$(node -p "require('./ios-release.json').versionName")
+          echo "### Uploaded to TestFlight: ${VERSION} (${IOS_BUILD_NUMBER})" >> "$GITHUB_STEP_SUMMARY"
+          echo "Apple processes the build for 5-30 minutes before it appears in TestFlight." >> "$GITHUB_STEP_SUMMARY"
