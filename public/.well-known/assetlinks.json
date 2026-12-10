@@ -1,0 +1,15 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.elmadawy.market.customer",
+      "sha256_cert_fingerprints": [
+        "9B:58:E0:6B:90:19:2E:20:8B:69:DD:0D:3F:DA:BB:FD:1B:FD:1C:8B:E3:80:02:A2:9E:8B:8E:7B:FC:4A:9C:71",
+        "60:AA:95:49:2E:BC:2A:F2:2A:80:29:B3:87:CC:1A:F2:7B:73:33:BD:4E:3D:10:8C:F5:17:2A:9A:AC:72:DB:33",
+        "56:B0:46:4C:12:54:96:41:8B:69:CC:EE:87:86:C9:9A:66:6C:DE:AC:65:5C:F4:82:1C:0B:29:17:27:6D:02:8B",
+        "4D:EF:79:37:4F:8A:5C:69:C5:EB:E1:FD:55:F8:3F:26:CE:5F:6F:92:28:49:B0:12:44:92:A1:E7:92:27:1D:DD"
+      ]
+    }
+  }
+]
