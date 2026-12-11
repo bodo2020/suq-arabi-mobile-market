@@ -27,3 +27,6 @@ dist-ssr
 
 # Generated locally by `npx cap add android` / cap sync
 /android/
+
+# Wrangler local state (wrangler dev / deploy)
+.wrangler/
