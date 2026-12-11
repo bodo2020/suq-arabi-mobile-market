@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
 import MainLayout from '@/components/layout/MainLayout';
 import TopNavBar from '@/components/layout/TopNavBar';
-import StoreStructuredData from '@/components/seo/StoreStructuredData';
+import SEOHead from '@/components/seo/SEOHead';
+import { PUBLIC_SITE_URL } from '@/utils/urlUtils';
 import DynamicHomeSections from '@/components/sections/DynamicHomeSections';
 import ActiveDeliveryStrip from '@/components/orders/ActiveDeliveryStrip';
 import SeasonRail from '@/components/sections/SeasonRail';
@@ -22,7 +23,12 @@ const Index = () => {
 
   return (
     <MainLayout>
-      <StoreStructuredData />
+      <SEOHead
+        title="سوبر ماركو Super Marko | ماركت المعداوي - سوبر ماركت في الحامول والزعفران"
+        description="سوبر ماركو (Super Marko) تطبيق ماركت المعداوي، سوبر ماركت في الحامول والزعفران: اطلب البقالة والخضار والعروض أونلاين ويوصلك لحد البيت."
+        url={`${PUBLIC_SITE_URL}/`}
+        image="/super-marko-logo.png"
+      />
       <TopNavBar
         variant="hero"
         homeHero

@@ -7,15 +7,69 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>سوبر ماركو</title>
-    <meta name="description" content="سوبر ماركو - تسوق المنتجات والعروض أونلاين" />
-    <meta name="author" content="سوبر ماركو" />
+    <title>سوبر ماركو Super Marko | ماركت المعداوي - سوبر ماركت في الحامول والزعفران</title>
+    <meta name="description" content="سوبر ماركو (Super Marko) تطبيق ماركت المعداوي، سوبر ماركت في الحامول والزعفران بكفر الشيخ: اطلب البقالة والخضار والعروض أونلاين ويوصلك لحد البيت. حمّل التطبيق من جوجل بلاي أو اطلب من الموقع." />
+    <meta name="author" content="ماركت المعداوي" />
+    <meta name="application-name" content="سوبر ماركو" />
+    <!-- Google Search Console: paste the verification meta tag on the next line (google-site-verification). -->
 
-    <meta property="og:title" content="سوبر ماركو" />
-    <meta property="og:description" content="سوبر ماركو - تسوق المنتجات والعروض أونلاين" />
+    <meta property="og:site_name" content="سوبر ماركو" />
+    <meta property="og:locale" content="ar_EG" />
+    <meta property="og:title" content="سوبر ماركو | Super Marko - تطبيق ماركت المعداوي" />
+    <meta property="og:description" content="ماركت المعداوي، سوبر ماركت في الحامول والزعفران: اطلب البقالة والخضار والعروض أونلاين ويوصلك لحد البيت." />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://shop.super-marko.workers.dev/super-marko-logo.png" />
+    <meta property="og:image:alt" content="سوبر ماركو" />
 
     <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="سوبر ماركو | Super Marko" />
+    <meta name="twitter:image" content="https://shop.super-marko.workers.dev/super-marko-logo.png" />
+
+    <!-- Who we are, for Google (the name people search for, its other spellings, and the Android app). -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://shop.super-marko.workers.dev/#website",
+          "url": "https://shop.super-marko.workers.dev/",
+          "name": "سوبر ماركو",
+          "alternateName": ["Super Marko", "سوبر ماركو المعداوي", "ماركت المعداوي", "سوبر ماركت المعداوي", "El Madawy Market"],
+          "inLanguage": "ar-EG",
+          "publisher": { "@id": "https://shop.super-marko.workers.dev/#organization" },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://shop.super-marko.workers.dev/search?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://shop.super-marko.workers.dev/#organization",
+          "name": "سوبر ماركو",
+          "alternateName": ["Super Marko", "ماركت المعداوي", "El Madawy Market"],
+          "url": "https://shop.super-marko.workers.dev/",
+          "logo": "https://shop.super-marko.workers.dev/super-marko-logo.png",
+          "areaServed": [
+            { "@type": "City", "name": "الحامول", "containedInPlace": { "@type": "AdministrativeArea", "name": "كفر الشيخ" } },
+            { "@type": "Place", "name": "الزعفران", "containedInPlace": { "@type": "AdministrativeArea", "name": "كفر الشيخ" } }
+          ],
+          "sameAs": ["https://play.google.com/store/apps/details?id=com.elmadawy.market.customer"]
+        },
+        {
+          "@type": "MobileApplication",
+          "name": "سوبر ماركو",
+          "alternateName": "Super Marko",
+          "operatingSystem": "ANDROID",
+          "applicationCategory": "ShoppingApplication",
+          "installUrl": "https://play.google.com/store/apps/details?id=com.elmadawy.market.customer",
+          "publisher": { "@id": "https://shop.super-marko.workers.dev/#organization" },
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EGP" }
+        }
+      ]
+    }
+    </script>
     <link rel="icon" href="/brand/super-marko-badge.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/super-marko-logo.png">
 
@@ -172,6 +226,11 @@
       })();
     </script>
     <div id="root"></div>
+    <noscript>
+      <h1>سوبر ماركو | Super Marko</h1>
+      <p>ماركت المعداوي، سوبر ماركت في الحامول والزعفران. تطبيق للتسوق أونلاين: بقالة وخضار وعروض توصل لحد البيت.</p>
+      <p><a href="https://play.google.com/store/apps/details?id=com.elmadawy.market.customer">حمّل سوبر ماركو من جوجل بلاي</a></p>
+    </noscript>
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
     <script type="module" src="/src/main.tsx"></script>

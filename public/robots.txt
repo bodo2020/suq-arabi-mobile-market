@@ -47,3 +47,5 @@ User-agent: KimiBot
 User-agent: SemrushBot-SWA
 User-agent: magpie-crawler
 Disallow: /
+
+Sitemap: https://shop.super-marko.workers.dev/sitemap.xml
