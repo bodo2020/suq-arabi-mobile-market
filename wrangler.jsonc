@@ -1,14 +1,26 @@
 {
   // Customer web app «سوبر ماركو» on Cloudflare (free): https://shop.super-marko.workers.dev
-  // Static files only (no Worker code), so requests are free and unlimited on the Workers Free plan.
   // Deploy: npm run build && npx wrangler deploy   (the Android app is built separately; see ANDROID-RELEASE.md)
   "name": "shop",
   "compatibility_date": "2026-12-10",
+  // Link previews for shared product links (WhatsApp, Facebook...): the product's name, photo and price.
+  // Only /product/* runs this code (cloudflare/shop/README.md); everything else stays plain static files, which are
+  // free and unlimited on the Workers Free plan. Product pages count toward its 100,000 requests a day.
+  "main": "cloudflare/shop/src/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // React Router: any unknown path serves index.html, so deep links and refreshes work.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/product/*"]
   },
+  // Public values (the same ones the app's JavaScript already carries), not secrets.
+  "vars": {
+    "SUPABASE_URL": "https://qzvpayjaadbmpayeglon.supabase.co",
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF6dnBheWphYWRibXBheWVnbG9uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ4MDUwMTMsImV4cCI6MjA2MDM4MTAxM30.ti7DYVtr4GdlzCeoUF8zD1lStDQfNuDj3mbsnYWP5H8",
+    "ASSET_CDN_BASE": "https://super-marko-assets.super-marko.workers.dev"
+  },
+  "observability": { "enabled": true },
   "workers_dev": true,
   "preview_urls": false
 }
