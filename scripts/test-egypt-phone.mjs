@@ -37,6 +37,19 @@ for (const input of ['', '01012', '01412345678', '+966501234567', '+971501234567
   assert.equal(egypt.isValidEgyptianMobile(input), false, input);
 }
 
+// Shared vectors (same file in the POS repo market-maadaoui-sells; SQL normalize_eg_mobile_v1 must agree).
+// The vectors' e164 is the wa.me form (no plus); the app keeps the plus for Supabase phone auth.
+const vectors = JSON.parse(read('../contracts/egypt-phone.vectors.json'));
+assert.ok(Array.isArray(vectors.cases) && vectors.cases.length > 0, 'egypt-phone vectors present');
+for (const { input, e164, local } of vectors.cases) {
+  const value = input ?? '';
+  const valid = egypt.isValidEgyptianMobile(value);
+  assert.equal(valid, e164 !== null, `vector ${JSON.stringify(input)}: valid`);
+  if (!valid) continue;
+  assert.equal(egypt.egyptianMobileE164(value), `+${e164}`, `vector ${JSON.stringify(input)}: e164`);
+  assert.equal(`0${egypt.egyptianMobileDigits(value)}`, local, `vector ${JSON.stringify(input)}: local`);
+}
+
 // The first typed digit should be checked immediately without waiting for submit.
 for (const entered of ['2', '3', '4', '9', '٥', '٧', ' ٨', '+966501234567']) {
   assert.match(egypt.egyptianPhoneStartError(entered), /0 أو 1/, entered);
@@ -72,7 +85,7 @@ assert.match(otp, /<AuthHeading title=\{step === 'phone'/);
 assert.match(otp, /اكتب كود التحقق/);
 assert.match(otp, /className="auth-recipient"/);
 assert.match(otp, /className="auth-otp-group"/);
-assert.match(otp, /className="auth-otp-slot"/);
+assert.match(otp, /'auth-otp-slot( is-filled)?'/);
 assert.match(otp, /إعادة إرسال الكود/);
 assert.match(otp, /onClick=\{\(\) => void verify\(\)\}/);
 assert.match(otp, /onClick=\{\(\) => void sendOtp\(true\)\}/);
