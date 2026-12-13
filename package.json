@@ -25,7 +25,8 @@
     "test:checkout-recovery": "node scripts/test-checkout-ambiguous-result.mjs",
     "test:credit-account": "node --experimental-strip-types scripts/test-credit-account.mjs",
     "test:app-links": "node scripts/test-app-links.mjs",
-    "test:share-preview": "node scripts/test-share-preview.mjs"
+    "test:share-preview": "node scripts/test-share-preview.mjs",
+    "test:notifications": "node --experimental-strip-types scripts/test-notifications-v4.mjs"
   },
   "dependencies": {
     "@capacitor-mlkit/barcode-scanning": "8.2.2",
