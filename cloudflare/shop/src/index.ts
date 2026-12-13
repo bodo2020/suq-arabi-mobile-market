@@ -10,6 +10,7 @@
 // App Links, the Android-to-Google-Play page and the website all keep working (index.html, src/main.tsx).
 
 import { buildPreviewTags, pageTitle, parseProductLink, type ProductLink, type ProductPreview } from "./preview";
+import { FEED_PATH, feedFromAnswer } from "./feed";
 
 // The few runtime shapes used here (kept local so the Worker needs no extra type packages).
 interface Fetcher {
@@ -27,6 +28,11 @@ declare class HTMLRewriter {
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void;
 }
+interface EdgeCache {
+  match(request: Request | string): Promise<Response | undefined>;
+  put(request: Request | string, response: Response): Promise<void>;
+}
+declare const caches: { default: EdgeCache };
 export interface Env {
   ASSETS: Fetcher;
   SUPABASE_URL?: string;
@@ -76,10 +82,57 @@ async function cachedLookUp(env: Env, link: ProductLink): Promise<ProductPreview
   }
 }
 
+// Google Merchant Center reads the feed about once a day; one database call every 6 hours per data centre is plenty.
+const FEED_CACHE_SECONDS = 6 * 3600;
+const FEED_TIMEOUT_MS = 20_000;
+
+async function googleFeed(request: Request, env: Env, ctx?: Ctx): Promise<Response> {
+  const url = new URL(request.url);
+  const cacheKey = new Request(`${url.origin}${FEED_PATH}`, { method: "GET" });
+  const cached = await caches.default.match(cacheKey).catch(() => undefined);
+  if (cached) return request.method === "HEAD" ? new Response(null, cached) : cached;
+
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return new Response("Feed not configured", { status: 503 });
+  let feedText: string | null;
+  try {
+    const response = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/get_google_product_feed_v1`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${env.SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        Accept: "text/plain",
+      },
+      body: JSON.stringify({ p_site: url.origin, p_cdn: env.ASSET_CDN_BASE || null }),
+      signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+    });
+    const body = await response.text();
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${body.slice(0, 300)}`);
+    feedText = feedFromAnswer(response.headers.get("content-type"), body);
+    if (!feedText) throw new Error(`not a feed: ${body.slice(0, 120)}`);
+  } catch (error) {
+    // Google retries later and keeps the products from its last good read.
+    console.warn("google feed lookup failed", String(error));
+    return new Response("Feed temporarily unavailable", { status: 503, headers: { "retry-after": "3600" } });
+  }
+
+  const feed = new Response(feedText, {
+    headers: {
+      "content-type": "application/xml; charset=utf-8",
+      "cache-control": `public, max-age=${FEED_CACHE_SECONDS}`,
+      "x-robots-tag": "noindex",
+    },
+  });
+  const save = caches.default.put(cacheKey, feed.clone()).catch(() => undefined);
+  if (ctx) ctx.waitUntil(save);
+  return request.method === "HEAD" ? new Response(null, feed) : feed;
+}
+
 export default {
   async fetch(request: Request, env: Env, _ctx?: Ctx): Promise<Response> {
     const url = new URL(request.url);
     if (request.method !== "GET" && request.method !== "HEAD") return env.ASSETS.fetch(request);
+    if (url.pathname === FEED_PATH) return googleFeed(request, env, _ctx);
 
     // Every /product/... address is a page of the app: index.html, as the single-page fallback would serve it.
     // A fresh request (no If-None-Match) so the page always comes back whole and can be rewritten.

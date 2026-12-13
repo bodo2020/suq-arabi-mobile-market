@@ -43,3 +43,22 @@ Facebook already saved. WhatsApp keeps a preview it already showed in a chat; ne
   the app open product links in the app, so these are mostly link previews and web visitors.
 - One small database call per product per isolate every 10 minutes at most.
 - Tests: `node scripts/test-share-preview.mjs` (tags and links).
+
+## Google product feed (`/google-products.xml`)
+
+Google Merchant Center reads this feed (about once a day) so the market's products can show on Google: the Shopping
+tab, free listings, and the Products part of the market's Google Business Profile once Merchant Center is linked to it.
+
+- The database function `get_google_product_feed_v1` (migration
+  `supabase/migrations/20261213150000_google_product_feed_v1.sql`) builds the whole RSS 2.0 feed with Google's `g:`
+  fields: id, title, description, link (`/product/<id>`), photo (through the asset CDN), price and offer price in EGP,
+  availability, condition, barcode as GTIN when it is a real EAN/UPC, brand, and price per kilo for weighed products.
+  Same products and prices as the customer catalog of our delivering branch, in stock only, with no cost prices or
+  stock counts. Products without a photo or price are left out. About 5,600 products, 4 MB, about 1 s in the database.
+- `src/index.ts` asks for it as text and passes it on (`src/feed.ts` checks it really is a feed). Edge cache 6 hours per
+  Cloudflare data centre. If the database fails, the feed answers 503 and Google keeps its last good copy.
+
+Setup: apply the migration, deploy, then in Merchant Center add a product data source by "scheduled fetch" (file URL)
+with `https://shop.super-marko.workers.dev/google-products.xml`, country Egypt, language Arabic, currency EGP, daily.
+
+Tests: `node --experimental-strip-types scripts/test-google-feed.mjs`.

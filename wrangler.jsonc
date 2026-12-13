@@ -4,7 +4,7 @@
   "name": "shop",
   "compatibility_date": "2026-12-10",
   // Link previews for shared product links (WhatsApp, Facebook...): the product's name, photo and price.
-  // Only /product/* runs this code (cloudflare/shop/README.md); everything else stays plain static files, which are
+  // Only /product/* and the Google product feed (/google-products.xml) run this code (cloudflare/shop/README.md); everything else stays plain static files, which are
   // free and unlimited on the Workers Free plan. Product pages count toward its 100,000 requests a day.
   "main": "cloudflare/shop/src/index.ts",
   "assets": {
@@ -12,7 +12,7 @@
     "binding": "ASSETS",
     // React Router: any unknown path serves index.html, so deep links and refreshes work.
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/product/*"]
+    "run_worker_first": ["/product/*", "/google-products.xml"]
   },
   // Public values (the same ones the app's JavaScript already carries), not secrets.
   "vars": {
