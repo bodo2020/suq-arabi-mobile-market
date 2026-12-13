@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CheckCheck, SlidersHorizontal } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
@@ -13,16 +13,22 @@ import {
   fetchNotificationPage,
   markAllCustomerNotificationsReadV2,
   markNotificationOpened,
+  recordNotificationsSeen,
   type CustomerNotificationItemV2,
+  type InboxCursor,
   type NotificationPage,
 } from '@/services/notificationCenterV2';
 import { notificationMeta, notificationTarget, relativeTime } from '@/lib/notificationMeta';
 import { INBOX_CHIPS, chipMatches, groupByDay, type InboxChip } from '@/features/notifications/categories';
 import { notificationKeys } from '@/features/notifications/queryKeys';
+import { chipCategory, createSeenBatcher } from '@/features/notifications/contract';
 import { useUnreadCount } from '@/features/notifications/useNotificationData';
 import './notifications.css';
 
-type Pages = InfiniteData<NotificationPage, string | null>;
+type Pages = InfiniteData<NotificationPage, InboxCursor | null>;
+
+/** One batcher per app session: each id is sent to `record_notifications_seen_v1` once. */
+const seenBatcher = createSeenBatcher({ send: recordNotificationsSeen, delayMs: 1500 });
 
 const markItemsRead = (data: Pages | undefined, predicate: (item: CustomerNotificationItemV2) => boolean): Pages | undefined => {
   if (!data) return data;
@@ -46,12 +52,14 @@ const Notifications = () => {
   const [markingAll, setMarkingAll] = useState(false);
   const unread = useUnreadCount();
 
+  // «العروض» asks the server for `marketing` only; «الكل» and «طلباتي» read everything (طلباتي filters on the device).
+  const category = chipCategory(chip);
   const inbox = useInfiniteQuery({
-    queryKey: notificationKeys.inbox(user?.id),
+    queryKey: notificationKeys.inboxFor(user?.id, category),
     enabled: !!user?.id && !!session && !authLoading,
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => fetchNotificationPage(pageParam),
-    getNextPageParam: lastPage => lastPage.nextBefore,
+    initialPageParam: null as InboxCursor | null,
+    queryFn: ({ pageParam }) => fetchNotificationPage({ cursor: pageParam, category }),
+    getNextPageParam: lastPage => lastPage.nextCursor,
     staleTime: 15_000,
     refetchOnWindowFocus: true,
     retry: 1,
@@ -69,6 +77,29 @@ const Notifications = () => {
   const groups = groupByDay(items);
   const unreadCount = unread.data ?? inbox.data?.pages[0]?.unread ?? allItems.filter(item => !item.read_at).length;
 
+  // «seen» = the card was at least half on screen. Batched (debounced) into record_notifications_seen_v1.
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const id = (entry.target as HTMLElement).dataset.notificationId;
+        seenBatcher.add(id);
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.5 });
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+      seenBatcher.flush();
+    };
+  }, []);
+  const watchSeen = useCallback((item: CustomerNotificationItemV2) => (node: HTMLElement | null) => {
+    if (node && !item.seen_at) observerRef.current?.observe(node);
+  }, []);
+
   const refreshCounts = () => {
     void queryClient.invalidateQueries({ queryKey: notificationKeys.unread(user?.id) });
   };
@@ -78,7 +109,7 @@ const Notifications = () => {
     setMarkingAll(true);
     try {
       await markAllCustomerNotificationsReadV2();
-      queryClient.setQueryData<Pages>(notificationKeys.inbox(user.id), current => markItemsRead(current, () => true));
+      queryClient.setQueriesData<Pages>({ queryKey: notificationKeys.inbox(user.id) }, current => markItemsRead(current, () => true));
       queryClient.setQueryData<number>(notificationKeys.unread(user.id), 0);
       refreshCounts();
     } catch {
@@ -90,7 +121,7 @@ const Notifications = () => {
 
   const openNotification = (item: CustomerNotificationItemV2) => {
     if (user?.id && !item.read_at) {
-      queryClient.setQueryData<Pages>(notificationKeys.inbox(user.id), current => markItemsRead(current, entry => entry.id === item.id));
+      queryClient.setQueriesData<Pages>({ queryKey: notificationKeys.inbox(user.id) }, current => markItemsRead(current, entry => entry.id === item.id));
       queryClient.setQueryData<number>(notificationKeys.unread(user.id), count => Math.max(0, (count ?? 1) - 1));
     }
     // Opening the target matters more than the read receipt; the receipt is sent in the background.
@@ -169,6 +200,8 @@ const Notifications = () => {
                         return (
                           <button
                             key={item.id}
+                            ref={watchSeen(item)}
+                            data-notification-id={item.id}
                             type="button"
                             onClick={() => openNotification(item)}
                             className={`nt-card ${item.read_at ? 'is-read' : 'is-unread'}`}

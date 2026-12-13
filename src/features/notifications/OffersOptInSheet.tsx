@@ -6,7 +6,7 @@ import { useUser } from '@/contexts/UserContext';
 import BrandLoader from '@/components/ui/BrandLoader';
 import { shouldShowOffersPrompt } from './offersPromptPolicy';
 import { readOffersPromptRecord, useOffersOptIn } from './useOffersOptIn';
-import { useHasDeliveredOrder, useNotificationPreferences } from './useNotificationData';
+import { useHasDeliveredOrder, useNotificationTopics } from './useNotificationData';
 import './notifications-v4.css';
 
 /** Calm pages only: never over checkout, sign-in or the cart. */
@@ -20,8 +20,8 @@ const PROMPT_PATHS = ['/', '/orders', '/notifications', '/account'];
 export default function OffersOptInSheet() {
   const { user } = useUser();
   const { pathname } = useLocation();
-  const preferences = useNotificationPreferences();
-  const marketingOff = preferences.data?.marketing_enabled === false;
+  const topics = useNotificationTopics();
+  const marketingOff = topics.data?.offers === false;
   const delivered = useHasDeliveredOrder(marketingOff);
   const { accept, snooze, busy } = useOffersOptIn('sheet');
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export default function OffersOptInSheet() {
   const eligible = !dismissedThisSession
     && PROMPT_PATHS.includes(pathname)
     && shouldShowOffersPrompt({
-      marketingEnabled: preferences.data?.marketing_enabled,
+      marketingEnabled: topics.data?.offers,
       hasDeliveredOrder: delivered.data === true,
       record: readOffersPromptRecord('sheet', user?.id),
     });
@@ -65,7 +65,7 @@ export default function OffersOptInSheet() {
           <span className="nv4-sheet__icon" aria-hidden="true"><Bell size={32} /></span>
           <DialogPrimitive.Title className="nv4-sheet__title">تحب نبلّغك بالعروض؟</DialogPrimitive.Title>
           <p id="nv4-offers-sheet-text" className="nv4-sheet__text">
-            عرضين في الأسبوع بالكتير، ومش بنبعت بالليل. تقدر تقفلها في أي وقت من صفحة الإشعارات.
+            عرضين في الأسبوع بالكتير، ومفيش إشعار عروض على الموبايل بالليل. تقدر تقفلها في أي وقت من صفحة الإشعارات.
           </p>
           <button type="button" className="nv4-btn nv4-btn--primary" onClick={() => void yes()} disabled={busy}>
             {busy && <BrandLoader size="sm" tone="onGreen" />}

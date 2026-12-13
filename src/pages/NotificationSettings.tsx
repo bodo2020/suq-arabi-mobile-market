@@ -8,24 +8,21 @@ import { Button } from '@/components/ui/button';
 import { useUser } from '@/contexts/UserContext';
 import { useToast } from '@/hooks/use-toast';
 import { APP_SETTINGS_STEPS, openAppSettings } from '@/lib/openAppSettings';
-import {
-  setCustomerNotificationPreferencesV2,
-  setMyNotificationTopic,
-  type CustomerNotificationPreferencesV2,
-  type NotificationTopic,
-} from '@/services/notificationCenterV2';
+import { setMyNotificationTopics, type TopicsChange } from '@/services/notificationCenterV2';
 import { getNativePushPermission, requestCustomerPushPermissionAndRegister } from '@/services/pushNotifications';
 import { notificationKeys } from '@/features/notifications/queryKeys';
-import { useNotificationPreferences, useNotificationTopics } from '@/features/notifications/useNotificationData';
+import { useNotificationTopics } from '@/features/notifications/useNotificationData';
+import { prefsFooterText } from '@/features/notifications/contract';
 import '@/features/notifications/notifications-v4.css';
 
 type OsPermission = 'granted' | 'denied' | 'prompt' | 'unsupported' | 'loading';
 
 type Row = {
-  id: 'orders' | 'offers' | 'cart' | 'stock' | 'news';
+  id: 'orders' | 'offers' | 'cart' | 'stock';
   name: string;
   note: string;
-  on: boolean;
+  /** null = info line, no switch (back in stock follows the «بلّغني» pressed on each product). */
+  on: boolean | null;
   /** false = shown but can't be changed yet (server switch not live). */
   available: boolean;
   onToggle?: (next: boolean) => Promise<void>;
@@ -62,44 +59,36 @@ export default function NotificationSettings() {
   const { user, session, authLoading } = useUser();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const preferences = useNotificationPreferences();
   const topics = useNotificationTopics();
   const os = useOsPermission();
   const [saving, setSaving] = useState<Row['id'] | null>(null);
   const [showSteps, setShowSteps] = useState(false);
 
-  const savePreferences = async (input: Partial<Pick<CustomerNotificationPreferencesV2, 'push_enabled' | 'marketing_enabled'>>) => {
-    const next = await setCustomerNotificationPreferencesV2(input);
-    queryClient.setQueryData(notificationKeys.preferences(user?.id), next);
-  };
-
-  const saveTopic = async (topic: NotificationTopic, enabled: boolean) => {
-    const next = await setMyNotificationTopic(topic, enabled);
-    if (!next) throw new Error('TOPICS_NOT_AVAILABLE');
+  const saveTopics = async (change: TopicsChange) => {
+    const next = await setMyNotificationTopics(change, 'app_settings');
     queryClient.setQueryData(notificationKeys.topics(user?.id), next);
   };
 
-  const prefs = preferences.data;
-  const topicState = topics.data; // null = server doesn't have per-topic switches yet
+  const state = topics.data;
 
-  const rows: Row[] = prefs ? [
+  const rows: Row[] = state ? [
     {
       id: 'orders',
       name: 'حالة طلباتي',
-      // The v2 preferences row only has one push switch for everything; say so when it's off.
-      note: prefs.push_enabled ? 'لما الطلب يتأكد ويخرج ويوصل.' : 'مقفولة: مفيش أي إشعار هيوصل على الموبايل، هتلاقي كل حاجة هنا جوه التطبيق.',
-      on: prefs.push_enabled,
+      // `push_enabled` is the one push switch on the server: off = nothing reaches the phone.
+      note: state.push_enabled ? 'لما الطلب يتأكد ويخرج ويوصل.' : 'مقفولة: مفيش أي إشعار هيوصل على الموبايل، هتلاقي كل حاجة هنا جوه التطبيق.',
+      on: state.push_enabled,
       available: true,
-      onToggle: next => savePreferences({ push_enabled: next }),
+      onToggle: next => saveTopics({ push_enabled: next }),
     },
     {
       id: 'offers',
       name: 'العروض والخصومات',
-      note: 'عرضين في الأسبوع بالكتير.',
-      on: prefs.marketing_enabled,
+      note: state.store_limits.offers_per_week === 2 ? 'عرضين في الأسبوع بالكتير.' : `${state.store_limits.offers_per_week} عروض في الأسبوع بالكتير.`,
+      on: state.offers,
       available: true,
       onToggle: async next => {
-        await savePreferences({ marketing_enabled: next });
+        await saveTopics({ offers: next });
         if (next && os.state === 'prompt') {
           const result = await requestCustomerPushPermissionAndRegister().catch(() => 'denied' as const);
           os.setState(result === 'granted' ? 'granted' : result === 'unsupported' ? 'unsupported' : 'denied');
@@ -109,32 +98,22 @@ export default function NotificationSettings() {
     {
       id: 'cart',
       name: 'تذكير السلة',
-      note: topicState ? 'لو سبت حاجات في السلة ومكمّلتش الطلب.' : NOT_READY_NOTE,
-      on: topicState?.cart_reminders ?? false,
-      available: Boolean(topicState),
-      onToggle: next => saveTopic('cart_reminders', next),
+      note: state.cart_reminders === null ? NOT_READY_NOTE : 'لو سبت حاجات في السلة ومكمّلتش الطلب.',
+      on: state.cart_reminders ?? false,
+      available: state.cart_reminders !== null,
+      onToggle: next => saveTopics({ cart_reminders: next }),
     },
     {
       id: 'stock',
       name: 'منتج رجع المخزن',
-      note: 'للمنتجات اللي دوست فيها "بلّغني".',
-      // Without the topics switch, back-in-stock follows the «بلّغني» you pressed on the product.
-      on: topicState?.back_in_stock ?? true,
-      available: Boolean(topicState),
-      onToggle: next => saveTopic('back_in_stock', next),
-    },
-    {
-      id: 'news',
-      name: 'أخبار سوبر ماركو',
-      note: topicState ? 'مواعيد جديدة، فروع، ومناسبات.' : NOT_READY_NOTE,
-      on: topicState?.news ?? false,
-      available: Boolean(topicState),
-      onToggle: next => saveTopic('news', next),
+      note: 'بيوصلك بس للمنتجات اللي دوست فيها "بلّغني".',
+      on: null,
+      available: false,
     },
   ] : [];
 
   const toggle = async (row: Row) => {
-    if (!row.available || !row.onToggle || saving) return;
+    if (!row.available || !row.onToggle || row.on === null || saving) return;
     setSaving(row.id);
     try {
       await row.onToggle(!row.on);
@@ -177,25 +156,25 @@ export default function NotificationSettings() {
               </section>
             )}
 
-            {preferences.isLoading ? (
+            {topics.isLoading ? (
               <div className="nv4-prefs__card" role="status" aria-label="جاري التحميل">
-                {[0, 1, 2, 3, 4].map(index => <div key={index} className="nv4-prefs__skeleton" />)}
+                {[0, 1, 2, 3].map(index => <div key={index} className="nv4-prefs__skeleton" />)}
               </div>
-            ) : preferences.isError || !prefs ? (
+            ) : topics.isError || !state ? (
               <section role="alert" className="nt-empty">
                 <h2>معرفناش نحمّل الإعدادات</h2>
                 <p>راجع النت وجرّب تاني.</p>
-                <Button className="mt-5 rounded-xl" onClick={() => void preferences.refetch()}>جرّب تاني</Button>
+                <Button className="mt-5 rounded-xl" onClick={() => void topics.refetch()}>جرّب تاني</Button>
               </section>
             ) : (
               <div className="nv4-prefs__card">
                 {rows.map(row => (
-                  <div key={row.id} className={`nv4-prefs__row ${row.available ? '' : 'is-locked'}`}>
+                  <div key={row.id} className={`nv4-prefs__row ${row.available || row.on === null ? '' : 'is-locked'}`}>
                     <div className="nv4-prefs__text">
                       <span className="nv4-prefs__name" id={`nv4-pref-${row.id}`}>{row.name}</span>
                       <span className="nv4-prefs__note">{row.note}</span>
                     </div>
-                    {saving === row.id ? (
+                    {row.on === null ? null : saving === row.id ? (
                       <span className="nv4-switch-slot"><BrandLoader size="sm" /></span>
                     ) : (
                       <button
@@ -216,7 +195,7 @@ export default function NotificationSettings() {
               </div>
             )}
 
-            <p className="nv4-prefs__footer">مش هنبعتلك عروض بالليل من 10 لـ 10 الصبح، ولا أكتر من عرضين في الأسبوع.</p>
+            <p className="nv4-prefs__footer">{prefsFooterText(state?.store_limits)}</p>
           </div>
         )}
       </div>

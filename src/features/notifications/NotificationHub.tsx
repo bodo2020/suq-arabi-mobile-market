@@ -6,6 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { supabase } from '@/lib/supabase';
 import { notificationMeta, notificationTarget } from '@/lib/notificationMeta';
+import { normalizeNotificationPath } from './contract';
 import {
   fetchCustomerNotificationById,
   markNotificationOpened,
@@ -90,7 +91,7 @@ export default function NotificationHub() {
           altText="افتح الإشعار"
           onClick={() => {
             if (input.id) openFromToast({ id: input.id, action_url: input.target, metadata: {} });
-            else if (input.target) latest.current.navigate(input.target);
+            else if (input.target) latest.current.navigate(normalizeNotificationPath(input.target));
           }}
         >
           افتح
@@ -161,7 +162,7 @@ export default function NotificationHub() {
     }
     const last = taps[taps.length - 1];
     const target = last.actionUrl || (last.notificationId ? '/notifications' : null);
-    if (target) latest.current.navigate(target);
+    if (target) latest.current.navigate(normalizeNotificationPath(target));
   }, [authLoading, userId, tapTick]);
 
   // 4) The single realtime subscription.

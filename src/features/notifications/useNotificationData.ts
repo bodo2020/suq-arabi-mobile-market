@@ -2,11 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useUser } from '@/contexts/UserContext';
 import { supabase } from '@/lib/supabase';
 import { useMyCustomerId } from '@/hooks/useMyCustomerId';
-import {
-  fetchUnreadCount,
-  getCustomerNotificationPreferencesV2,
-  getMyNotificationTopics,
-} from '@/services/notificationCenterV2';
+import { fetchUnreadCount, getMyNotificationTopics } from '@/services/notificationCenterV2';
 import { notificationKeys } from './queryKeys';
 
 /** Unread badge. Realtime (NotificationHub) invalidates it; the poll is only a safety net. */
@@ -23,18 +19,10 @@ export function useUnreadCount() {
   });
 }
 
-export function useNotificationPreferences() {
-  const { user, session } = useUser();
-  return useQuery({
-    queryKey: notificationKeys.preferences(user?.id),
-    enabled: Boolean(user?.id && session),
-    queryFn: getCustomerNotificationPreferencesV2,
-    staleTime: 60_000,
-    retry: 1,
-  });
-}
-
-/** null = the topics RPC isn't on the server yet. */
+/**
+ * The customer's notification topics (push / offers / cart reminders + the store's offer limits).
+ * `get_my_notification_topics_v1`, else the v2 preferences row (`cart_reminders` is then null).
+ */
 export function useNotificationTopics() {
   const { user, session } = useUser();
   return useQuery({

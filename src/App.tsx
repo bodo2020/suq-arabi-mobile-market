@@ -11,7 +11,7 @@ import { NavigationBridge } from './lib/appNavigation';
 import NetworkStatus from './components/NetworkStatus';
 import CartSourceConflictNotifier from './components/CartSourceConflictNotifier';
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { UserProvider } from './contexts/UserContext';
 import { BranchProvider } from './contexts/BranchContext';
@@ -113,7 +113,8 @@ function CustomerRoutes() {
                       <Route path="/orders" element={<Orders />} />
                       <Route path="/notifications" element={<Notifications />} />
                       <Route path="/account/notifications" element={<NotificationSettings />} />
-                      <Route path="/notifications/settings" element={<NotificationSettings />} />
+                      {/* Alias: first-order thanks and older pushes link here; the settings page lives at /account/notifications. */}
+                      <Route path="/notifications/settings" element={<Navigate to="/account/notifications" replace />} />
                       <Route path="/favorites" element={<Favorites />} />
                       <Route path="/address" element={<Address />} />
                       <Route path="/add-address" element={<Address />} />

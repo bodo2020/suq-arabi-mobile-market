@@ -1,14 +1,39 @@
 import { supabase } from '@/lib/supabase';
+import {
+  centerV3Args,
+  notificationItemFrom,
+  parseCenterV3,
+  parseUnreadCountV1,
+  interactionArgs,
+  setTopicsArgs,
+  topicsFromV1,
+  topicsFromV2,
+  type CustomerNotificationItemV2,
+  type InboxCursor,
+  type NotificationInteraction,
+  type NotificationInteractionSource,
+  type NotificationTopicsState,
+  type TopicsChange,
+  type TopicsSource,
+} from '@/features/notifications/contract';
+
+export type {
+  CustomerNotificationItemV2,
+  InboxCursor,
+  NotificationInteraction,
+  NotificationInteractionSource,
+  NotificationTopicsState,
+  TopicsChange,
+  TopicsSource,
+};
 
 /**
- * Customer notification center (server: Notification Center v2).
- *
- * New RPCs from the notifications rebuild (`get_my_notification_center_v3`, `get_my_unread_count_v1`,
- * `get_my_notification_v1`, `record_notification_interaction_v1`, `get/set_my_notification_topics_v1`)
- * may not be on the server yet. Every call to one of them falls back to the v2 calls (or does nothing)
- * when PostgREST answers PGRST202 (function not found), so this app works before and after the SQL ships.
+ * Customer notification center. Calls follow build/CONTRACT.md §D exactly (argument names matter
+ * for PostgREST): `get_my_notification_center_v3`, `get_my_unread_count_v1`,
+ * `record_notification_interaction_v1`, `record_notifications_seen_v1`,
+ * `get/set_my_notification_topics_v1`. Until that SQL is applied, each call falls back to the v2
+ * calls (or does nothing) when PostgREST answers PGRST202 (function not found).
  */
-
 type RpcError = { code?: string; message?: string; details?: string; hint?: string };
 type RpcResult = { data: unknown; error: RpcError | null };
 type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<RpcResult>;
@@ -42,25 +67,6 @@ async function optionalRpc(name: string, args?: Record<string, unknown>): Promis
 
 export type CustomerNotificationFilterV2 = 'all' | 'unread';
 
-export type CustomerNotificationItemV2 = {
-  id: string;
-  event_key: string;
-  category: string;
-  severity: 'critical' | 'high' | 'normal' | 'info';
-  title: string;
-  body: string;
-  source_kind: string;
-  source_id: string | null;
-  action_url: string | null;
-  action_label: string | null;
-  eligible_channels: string[];
-  seen_at: string | null;
-  read_at: string | null;
-  created_at: string;
-  updated_at: string;
-  metadata: Record<string, unknown>;
-};
-
 export type CustomerNotificationCenterV2 = {
   summary: { total: number; unread: number; today: number };
   items: CustomerNotificationItemV2[];
@@ -75,30 +81,7 @@ export type CustomerNotificationPreferencesV2 = {
   timezone: string;
 };
 
-const SEVERITIES = ['critical', 'high', 'normal', 'info'] as const;
-
-function itemFrom(value: unknown): CustomerNotificationItemV2 {
-  const raw = asObject(value);
-  const severity = SEVERITIES.find(entry => entry === raw.severity) || 'normal';
-  return {
-    id: str(raw.id),
-    event_key: str(raw.event_key),
-    category: str(raw.category, 'customers') || 'customers',
-    severity,
-    title: str(raw.title) || 'إشعار جديد',
-    body: str(raw.body),
-    source_kind: str(raw.source_kind),
-    source_id: strOrNull(raw.source_id),
-    action_url: strOrNull(raw.action_url),
-    action_label: strOrNull(raw.action_label),
-    eligible_channels: Array.isArray(raw.eligible_channels) ? raw.eligible_channels.map(String) : ['in_app'],
-    seen_at: strOrNull(raw.seen_at),
-    read_at: strOrNull(raw.read_at),
-    created_at: str(raw.created_at),
-    updated_at: str(raw.updated_at) || str(raw.created_at),
-    metadata: asObject(raw.metadata),
-  };
-}
+const itemFrom = notificationItemFrom;
 
 function summaryFrom(value: unknown) {
   const raw = asObject(value);
@@ -143,89 +126,94 @@ const V2_MAX_LIMIT = 250;
 export type NotificationPage = {
   items: CustomerNotificationItemV2[];
   unread: number | null;
-  /** created_at of the oldest item, to ask for the next page; null when there is nothing older. */
-  nextBefore: string | null;
+  /** Keyset cursor for the next page (v3 `next_cursor`); null when there is nothing older. */
+  nextCursor: InboxCursor | null;
   source: 'v3' | 'v2';
 };
 
 const byNewest = (a: CustomerNotificationItemV2, b: CustomerNotificationItemV2) =>
-  new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  new Date(b.created_at).getTime() - new Date(a.created_at).getTime() || (a.id < b.id ? 1 : -1);
 
 /**
- * One inbox page, newest first. `before` = created_at of the last item already shown.
- * v3 contract expected: `get_my_notification_center_v3(p_before timestamptz, p_limit int)` → `{ items, summary?, has_more? }`.
- * Fallback: v2 (up to 250 rows) paged on the device.
+ * One inbox page, newest first.
+ * v3: `get_my_notification_center_v3(p_branch_id, p_category, p_filter, p_before, p_before_id, p_limit)`
+ *     → `{ items, unread, next_cursor:{before,before_id}|null }`.
+ * Fallback: v2 (up to 250 rows) paged on the device; `category` is then applied by the caller's chip filter.
  */
-export async function fetchNotificationPage(before: string | null, limit = INBOX_PAGE_SIZE): Promise<NotificationPage> {
-  if (!before) await syncCenter();
+export async function fetchNotificationPage(input: {
+  cursor: InboxCursor | null;
+  category?: string | null;
+  filter?: CustomerNotificationFilterV2;
+  limit?: number;
+}): Promise<NotificationPage> {
+  const limit = input.limit ?? INBOX_PAGE_SIZE;
+  if (!input.cursor) await syncCenter();
 
-  const v3 = await optionalRpc('get_my_notification_center_v3', { p_before: before, p_limit: limit });
+  const v3 = await optionalRpc('get_my_notification_center_v3', centerV3Args({
+    category: input.category ?? null,
+    filter: input.filter ?? 'all',
+    cursor: input.cursor,
+    limit,
+  }));
   if (!v3.missing) {
-    const raw = asObject(v3.data);
-    const items = (Array.isArray(raw.items) ? raw.items.map(itemFrom) : []).sort(byNewest);
-    const hasMore = typeof raw.has_more === 'boolean' ? raw.has_more : items.length >= limit;
-    return {
-      items,
-      unread: raw.summary ? summaryFrom(raw.summary).unread : null,
-      nextBefore: hasMore && items.length ? items[items.length - 1].created_at : null,
-      source: 'v3',
-    };
+    const page = parseCenterV3(v3.data);
+    return { items: page.items, unread: page.unread, nextCursor: page.nextCursor, source: 'v3' };
   }
 
-  const center = await fetchCenterV2('all', V2_MAX_LIMIT);
-  const beforeTime = before ? new Date(before).getTime() : Number.POSITIVE_INFINITY;
+  const center = await fetchCenterV2(input.filter ?? 'all', V2_MAX_LIMIT);
+  const beforeTime = input.cursor ? new Date(input.cursor.before).getTime() : Number.POSITIVE_INFINITY;
   const older = center.items
     .filter(item => new Date(item.created_at).getTime() < beforeTime)
     .sort(byNewest);
   const items = older.slice(0, limit);
+  const last = items[items.length - 1];
   return {
     items,
     unread: center.summary.unread,
-    nextBefore: older.length > limit ? items[items.length - 1].created_at : null,
+    nextCursor: older.length > limit && last ? { before: last.created_at, before_id: last.id } : null,
     source: 'v2',
   };
 }
 
-/** Unread badge: `get_my_unread_count_v1()` → number, else the v2 summary (1 row, no sync). */
+/** Unread badge: `get_my_unread_count_v1(p_branch_id)` → `{ unread }`, else the v2 summary (1 row, no sync). */
 export async function fetchUnreadCount(): Promise<number> {
-  const v1 = await optionalRpc('get_my_unread_count_v1');
-  if (!v1.missing) {
-    if (typeof v1.data === 'number') return v1.data;
-    const raw = asObject(v1.data);
-    return Number(raw.unread ?? raw.count ?? 0);
-  }
+  const v1 = await optionalRpc('get_my_unread_count_v1', { p_branch_id: null });
+  if (!v1.missing) return parseUnreadCountV1(v1.data);
   const center = await fetchCenterV2('unread', 1);
   return center.summary.unread;
 }
 
-/** One notification for the in-app toast: `get_my_notification_v1(id)`, else the newest unread v2 rows. */
+/**
+ * One notification for the in-app toast. The contract has no single-item RPC, so this reads the
+ * newest unread page (v3, else v2) and picks the id.
+ */
 export async function fetchCustomerNotificationById(notificationId: string): Promise<CustomerNotificationItemV2 | null> {
-  const v1 = await optionalRpc('get_my_notification_v1', { p_notification_id: notificationId });
-  if (!v1.missing) {
-    const raw = asObject(v1.data);
-    return raw.id ? itemFrom(raw) : null;
-  }
+  const v3 = await optionalRpc('get_my_notification_center_v3', centerV3Args({ filter: 'unread', limit: 20 }));
+  if (!v3.missing) return parseCenterV3(v3.data).items.find(entry => entry.id === notificationId) || null;
   const center = await fetchCenterV2('unread', 20);
   return center.items.find(entry => entry.id === notificationId) || null;
 }
 
-export type NotificationInteraction = 'seen' | 'open' | 'action';
-export type NotificationInteractionSource = 'push' | 'inbox' | 'toast';
-
-/** Open/seen/action tracking. Silent no-op while the RPC is not on the server. Never throws. */
+/** Open/seen/action tracking (`record_notification_interaction_v1`). Silent no-op while missing. Never throws. */
 export async function recordNotificationInteraction(
   notificationId: string,
   kind: NotificationInteraction,
   source: NotificationInteractionSource,
 ): Promise<void> {
   try {
-    await optionalRpc('record_notification_interaction_v1', {
-      p_notification_id: notificationId,
-      p_kind: kind,
-      p_source: source,
-    });
+    await optionalRpc('record_notification_interaction_v1', interactionArgs(notificationId, kind, source));
   } catch (error) {
     console.warn('Notification interaction not recorded', error);
+  }
+}
+
+/** Batch «seen» for items scrolled into view (`record_notifications_seen_v1`, ≤200 ids). Silent no-op while missing. */
+export async function recordNotificationsSeen(notificationIds: string[]): Promise<void> {
+  if (!notificationIds.length) return;
+  try {
+    await optionalRpc('record_notifications_seen_v1', { p_notification_ids: notificationIds });
+  } catch (error) {
+    console.warn('Notifications not marked seen', error);
   }
 }
 
@@ -283,34 +271,26 @@ export async function setCustomerNotificationPreferencesV2(
 }
 
 /**
- * Per-topic switches that the v2 preferences row doesn't have (cart reminders, back in stock, news).
- * Expected contract (phase-1 SQL, not on the server yet):
- *   get_my_notification_topics_v1() → { cart_reminders: bool, back_in_stock: bool, news: bool }
- *   set_my_notification_topics_v1(p_topic text, p_enabled bool, p_source text) → same object
- * null = not available on this server; the screen then shows those rows as not ready yet.
+ * Preference center topics.
+ *   get_my_notification_topics_v1() → topics
+ *   set_my_notification_topics_v1(p_offers, p_cart_reminders, p_push_enabled, p_source, p_consent_text_version) → topics
+ * Fallback while missing: v2 preferences (push + offers); cart reminders are then not switchable (null).
  */
-export type NotificationTopic = 'cart_reminders' | 'back_in_stock' | 'news';
-export type NotificationTopics = Record<NotificationTopic, boolean>;
-
-function topicsFrom(value: unknown): NotificationTopics {
-  const raw = asObject(value);
-  return {
-    cart_reminders: raw.cart_reminders === true,
-    back_in_stock: raw.back_in_stock !== false,
-    news: raw.news === true,
-  };
+export async function getMyNotificationTopics(): Promise<NotificationTopicsState> {
+  const v1 = await optionalRpc('get_my_notification_topics_v1');
+  if (!v1.missing) return topicsFromV1(v1.data);
+  const { data, error } = await rpc('get_my_notification_preferences_v2');
+  if (error) throw error;
+  return topicsFromV2(data);
 }
 
-export async function getMyNotificationTopics(): Promise<NotificationTopics | null> {
-  const result = await optionalRpc('get_my_notification_topics_v1');
-  return result.missing ? null : topicsFrom(result.data);
-}
-
-export async function setMyNotificationTopic(topic: NotificationTopic, enabled: boolean): Promise<NotificationTopics | null> {
-  const result = await optionalRpc('set_my_notification_topics_v1', {
-    p_topic: topic,
-    p_enabled: enabled,
-    p_source: 'customer_app_preferences',
+export async function setMyNotificationTopics(change: TopicsChange, source: TopicsSource): Promise<NotificationTopicsState> {
+  const v1 = await optionalRpc('set_my_notification_topics_v1', setTopicsArgs(change, source));
+  if (!v1.missing) return topicsFromV1(v1.data);
+  if (change.cart_reminders !== undefined) throw new Error('TOPICS_NOT_AVAILABLE');
+  await setCustomerNotificationPreferencesV2({
+    push_enabled: change.push_enabled,
+    marketing_enabled: change.offers,
   });
-  return result.missing ? null : topicsFrom(result.data);
+  return getMyNotificationTopics();
 }

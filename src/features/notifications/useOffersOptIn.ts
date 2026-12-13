@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useUser } from '@/contexts/UserContext';
 import { useToast } from '@/hooks/use-toast';
-import { setCustomerNotificationPreferencesV2 } from '@/services/notificationCenterV2';
+import { setMyNotificationTopics } from '@/services/notificationCenterV2';
 import { getNativePushPermission, requestCustomerPushPermissionAndRegister } from '@/services/pushNotifications';
 import {
   acceptedRecord,
@@ -46,8 +46,9 @@ export function useOffersOptIn(scope: 'sheet' | 'banner') {
     if (!userId || busy) return false;
     setBusy(true);
     try {
-      const preferences = await setCustomerNotificationPreferencesV2({ marketing_enabled: true });
-      queryClient.setQueryData(notificationKeys.preferences(userId), preferences);
+      // The sheet only shows after the first delivered order; the banner lives on the Offers page.
+      const topics = await setMyNotificationTopics({ offers: true }, scope === 'sheet' ? 'first_order_thanks' : 'app_settings');
+      queryClient.setQueryData(notificationKeys.topics(userId), topics);
       writeRecord('sheet', userId, acceptedRecord(readOffersPromptRecord('sheet', userId)));
       writeRecord('banner', userId, acceptedRecord(readOffersPromptRecord('banner', userId)));
 
@@ -68,7 +69,7 @@ export function useOffersOptIn(scope: 'sheet' | 'banner') {
     } finally {
       setBusy(false);
     }
-  }, [busy, queryClient, toast, userId]);
+  }, [busy, queryClient, scope, toast, userId]);
 
   const snooze = useCallback(() => {
     if (!userId) return;

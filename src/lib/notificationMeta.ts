@@ -1,4 +1,5 @@
 import { Bell, Gift, RotateCcw, Tag, Truck, UserRound, type LucideIcon } from 'lucide-react';
+import { normalizeNotificationPath } from '@/features/notifications/contract';
 
 export type NotificationTone = 'green' | 'gold' | 'blue' | 'mint' | 'red' | 'grey';
 
@@ -34,7 +35,8 @@ export function relativeTime(value: string, now = Date.now()): string {
 }
 
 export function notificationTarget(item: { action_url: string | null; metadata?: Record<string, unknown> }): string | null {
-  if (item.action_url?.startsWith('/')) return item.action_url;
+  // `/notifications/settings` (first-order thanks) is an alias of `/account/notifications`.
+  if (item.action_url?.startsWith('/') && !item.action_url.startsWith('//')) return normalizeNotificationPath(item.action_url);
   const orderId = typeof item.metadata?.order_id === 'string' ? item.metadata.order_id : null;
   return orderId ? `/orders?order_id=${encodeURIComponent(orderId)}` : null;
 }
