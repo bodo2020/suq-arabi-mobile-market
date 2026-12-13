@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { getBranchOffers, getCategories, type Product } from '@/lib/supabase';
 import { productUnitPrice } from '@/lib/productPurchase';
 import { getCatalogCampaigns, campaignState, countdown, type CatalogCampaign } from '@/lib/catalogCampaigns';
+import OffersOptInBanner from '@/features/notifications/OffersOptInBanner';
 
 const money = (value: number) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 0 }).format(value);
 const discountOf = (product: Product) => Math.round((1 - productUnitPrice(product) / Number(product.price)) * 100);
@@ -128,6 +129,8 @@ export default function Offers() {
             </nav>
           )}
         </section>
+
+        {!flash && <OffersOptInBanner />}
 
         {relevant.length > 0 && (
           <div className="hide-scrollbar -mx-3 mb-4 flex gap-3 overflow-x-auto px-3 pb-1">

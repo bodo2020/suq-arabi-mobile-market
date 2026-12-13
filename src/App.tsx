@@ -2,17 +2,16 @@ import ProfileCompletionGate from './components/ProfileCompletionGate';
 import AuthGate from './components/AuthGate';
 import AddressGuard from './components/AddressGuard';
 import CheckoutAttemptRecovery from './components/CheckoutAttemptRecovery';
-import PushNotificationsBootstrap from './components/PushNotificationsBootstrap';
+import NotificationHub from './features/notifications/NotificationHub';
 import NativeStatusBarSync from './components/NativeStatusBarSync';
 import AppUpdatePrompt from './components/AppUpdatePrompt';
 import AndroidAppBanner from './components/AndroidAppBanner';
 import AppLinkBridge from './components/AppLinkBridge';
 import { NavigationBridge } from './lib/appNavigation';
-import CustomerNotificationRealtimeBridge from './components/CustomerNotificationRealtimeBridge';
 import NetworkStatus from './components/NetworkStatus';
 import CartSourceConflictNotifier from './components/CartSourceConflictNotifier';
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { UserProvider } from './contexts/UserContext';
 import { BranchProvider } from './contexts/BranchContext';
@@ -54,6 +53,7 @@ const Vouchers = lazy(() => import('./pages/Vouchers'));
 const CreditAccount = lazy(() => import('./pages/CreditAccount'));
 const Orders = lazy(() => import('./pages/PurchaseHistory'));
 const Notifications = lazy(() => import('./pages/Notifications'));
+const NotificationSettings = lazy(() => import('./pages/NotificationSettings'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Address = lazy(() => import('./pages/Address'));
 const AddressManager = lazy(() => import('./pages/AddressManager'));
@@ -112,6 +112,9 @@ function CustomerRoutes() {
                       <Route path="/credit" element={<CreditAccount />} />
                       <Route path="/orders" element={<Orders />} />
                       <Route path="/notifications" element={<Notifications />} />
+                      <Route path="/account/notifications" element={<NotificationSettings />} />
+                      {/* Alias: first-order thanks and older pushes link here; the settings page lives at /account/notifications. */}
+                      <Route path="/notifications/settings" element={<Navigate to="/account/notifications" replace />} />
                       <Route path="/favorites" element={<Favorites />} />
                       <Route path="/address" element={<Address />} />
                       <Route path="/add-address" element={<Address />} />
@@ -153,11 +156,10 @@ function App() {
               <BrandIntro />
               <BrandPullToRefresh />
               <BrandCartFeedback />
-              <PushNotificationsBootstrap />
+              <NotificationHub />
               <NativeStatusBarSync />
               <AppUpdatePrompt />
               <AndroidAppBanner />
-              <CustomerNotificationRealtimeBridge />
               <ProfileCompletionGate />
               <CheckoutAttemptRecovery />
               <CartSourceConflictNotifier />

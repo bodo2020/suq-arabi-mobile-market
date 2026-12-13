@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
+import { notificationIdFromData, safeActionUrl } from '@/features/notifications/pushTapQueue';
 
 const TOKEN_KEY = 'elmadawy.push.token';
 const DEVICE_KEY = 'elmadawy.push.device-key';
@@ -45,15 +46,20 @@ export type CustomerPushEvent = {
   title?: string;
   body?: string;
   actionUrl?: string | null;
+  notificationId?: string | null;
   data?: Record<string, unknown>;
 };
 
 export type CustomerPushPermissionResult = 'granted' | 'denied' | 'unsupported';
 
-function nativePushAvailable() {
+type RpcResult = { data: unknown; error: { message?: string } | null };
+type Rpc = (name: string, args?: Record<string, unknown>) => PromiseLike<RpcResult>;
+const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
+
+export function nativePushAvailable() {
   return NATIVE_PUSH_CONFIGURED
     && Capacitor.isNativePlatform()
-    && Boolean((Capacitor as any).isPluginAvailable?.('PushNotifications'));
+    && Capacitor.isPluginAvailable('PushNotifications');
 }
 
 function getOrCreateDeviceKey() {
@@ -66,18 +72,11 @@ function getOrCreateDeviceKey() {
   return generated;
 }
 
-function getActionUrl(data?: Record<string, unknown>) {
-  const raw = data?.action_url;
-  if (typeof raw !== 'string') return null;
-  const value = raw.trim();
-  return value.startsWith('/') ? value : null;
-}
-
 async function registerTokenOnServer(token: string, retry = 0): Promise<void> {
   const platform = Capacitor.getPlatform();
   if (!['android', 'ios'].includes(platform)) return;
 
-  const { error } = await (supabase as any).rpc('register_push_device_v2', {
+  const { error } = await rpc('register_push_device_v2', {
     p_token: token,
     p_platform: platform,
     p_app_kind: 'customer',
@@ -99,6 +98,7 @@ async function registerTokenOnServer(token: string, retry = 0): Promise<void> {
   throw error;
 }
 
+/** Channel ids are fixed (orders/offers/tasks/general): the server picks them and Android can't change importance later. */
 async function createAndroidChannels() {
   if (Capacitor.getPlatform() !== 'android') return;
   const channels = [
@@ -115,54 +115,63 @@ async function createAndroidChannels() {
   }
 }
 
-export async function initializeCustomerPushNotifications(callbacks?: {
+function eventFrom(notification: PushNotificationPayload): CustomerPushEvent {
+  return {
+    title: notification.title,
+    body: notification.body,
+    actionUrl: safeActionUrl(notification.data?.action_url),
+    notificationId: notificationIdFromData(notification.data),
+    data: notification.data,
+  };
+}
+
+/**
+ * Attach the push listeners once, at app start and before auth is known: a tap that cold-starts the app
+ * is delivered to the first `pushNotificationActionPerformed` listener, so it must exist early.
+ * Never shows the OS permission prompt and never registers a token (see `refreshCustomerPushRegistration`).
+ */
+export async function attachCustomerPushListeners(callbacks: {
   onReceived?: (event: CustomerPushEvent) => void;
   onAction?: (event: CustomerPushEvent) => void;
   onError?: (error: unknown) => void;
-}) {
+}): Promise<() => Promise<void>> {
   if (!nativePushAvailable()) {
     if (Capacitor.isNativePlatform()) console.info('PushNotifications is disabled because Firebase client config is unavailable in this build.');
-    return () => undefined;
+    return async () => undefined;
   }
 
   const handles: ListenerHandle[] = [];
   handles.push(await PushNotifications.addListener('registration', token => {
-    void registerTokenOnServer(token.value).catch(error => callbacks?.onError?.(error));
+    void registerTokenOnServer(token.value).catch(error => callbacks.onError?.(error));
   }));
   handles.push(await PushNotifications.addListener('registrationError', error => {
-    callbacks?.onError?.(error.error || 'PUSH_REGISTRATION_FAILED');
+    callbacks.onError?.(error.error || 'PUSH_REGISTRATION_FAILED');
   }));
   handles.push(await PushNotifications.addListener('pushNotificationReceived', notification => {
-    callbacks?.onReceived?.({
-      title: notification.title,
-      body: notification.body,
-      actionUrl: getActionUrl(notification.data),
-      data: notification.data,
-    });
+    callbacks.onReceived?.(eventFrom(notification));
   }));
   handles.push(await PushNotifications.addListener('pushNotificationActionPerformed', action => {
-    const notification = action.notification || {};
-    callbacks?.onAction?.({
-      title: notification.title,
-      body: notification.body,
-      actionUrl: getActionUrl(notification.data),
-      data: notification.data,
-    });
+    callbacks.onAction?.(eventFrom(action.notification || {}));
   }));
 
   await createAndroidChannels();
-
-  const permission = await PushNotifications.checkPermissions();
-  // If permission was already granted, refresh the token without showing another prompt.
-  if (permission.receive === 'granted') {
-    await PushNotifications.register();
-  }
 
   return async () => {
     await Promise.all(handles.map(handle => handle.remove().catch(() => undefined)));
   };
 }
 
+/** Signed-in customer: refresh the FCM token only if the OS permission is already granted. No prompt. */
+export async function refreshCustomerPushRegistration(): Promise<void> {
+  if (!nativePushAvailable()) return;
+  const permission = await PushNotifications.checkPermissions();
+  if (permission.receive === 'granted') await PushNotifications.register();
+}
+
+/**
+ * Shows the OS permission prompt (only when the customer asked for it, e.g. «أيوه، بلّغني»)
+ * and registers the device. The registration listener above sends the token to the server.
+ */
 export async function requestCustomerPushPermissionAndRegister(): Promise<CustomerPushPermissionResult> {
   if (!nativePushAvailable()) return 'unsupported';
 
@@ -173,7 +182,6 @@ export async function requestCustomerPushPermissionAndRegister(): Promise<Custom
   }
   if (permission.receive !== 'granted') return 'denied';
 
-  // The bootstrap listener owns the server registration callback.
   await PushNotifications.register();
   return 'granted';
 }
@@ -190,14 +198,14 @@ export async function deactivateCurrentPushDevice() {
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) return;
   try {
-    await (supabase as any).rpc('unregister_push_device_v2', { p_token: token });
+    await rpc('unregister_push_device_v2', { p_token: token });
   } finally {
     localStorage.removeItem(TOKEN_KEY);
   }
 }
 
 export async function getMyPushDeviceStatus() {
-  const { data, error } = await (supabase as any).rpc('get_my_push_device_status_v2');
+  const { data, error } = await rpc('get_my_push_device_status_v2');
   if (error) throw error;
   return data as {
     registered?: boolean;

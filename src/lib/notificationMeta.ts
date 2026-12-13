@@ -1,14 +1,15 @@
-import { Bell, Gift, Package, RotateCcw, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
+import { Bell, Gift, RotateCcw, Tag, Truck, UserRound, type LucideIcon } from 'lucide-react';
+import { normalizeNotificationPath } from '@/features/notifications/contract';
 
-export type NotificationTone = 'green' | 'gold' | 'blue' | 'mint' | 'red';
+export type NotificationTone = 'green' | 'gold' | 'blue' | 'mint' | 'red' | 'grey';
 
 export type NotificationMeta = { label: string; icon: LucideIcon; tone: NotificationTone };
 
 /** One look per notification type, shared by the page and the in-app pop-up. */
 export function notificationMeta(category: string, severity?: string): NotificationMeta {
   const base: NotificationMeta =
-    category === 'orders' ? { label: 'الطلبات', icon: Package, tone: 'green' }
-      : category === 'marketing' ? { label: 'العروض', icon: Sparkles, tone: 'gold' }
+    category === 'orders' ? { label: 'الطلبات', icon: Truck, tone: 'green' }
+      : category === 'marketing' || category === 'offers' ? { label: 'العروض', icon: Tag, tone: 'gold' }
         : category === 'loyalty' ? { label: 'النقاط', icon: Gift, tone: 'gold' }
           : category === 'returns' ? { label: 'المرتجعات', icon: RotateCcw, tone: 'blue' }
             : category === 'customers' ? { label: 'حسابك', icon: UserRound, tone: 'mint' }
@@ -33,19 +34,9 @@ export function relativeTime(value: string, now = Date.now()): string {
   }
 }
 
-/** Group label for the list: النهارده / امبارح / الأسبوع ده / أقدم. */
-export function dayGroup(value: string, now = new Date()): string {
-  const date = new Date(value);
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const t = date.getTime();
-  if (t >= startOfToday) return 'النهارده';
-  if (t >= startOfToday - 86400000) return 'امبارح';
-  if (t >= startOfToday - 6 * 86400000) return 'الأسبوع ده';
-  return 'أقدم';
-}
-
 export function notificationTarget(item: { action_url: string | null; metadata?: Record<string, unknown> }): string | null {
-  if (item.action_url?.startsWith('/')) return item.action_url;
+  // `/notifications/settings` (first-order thanks) is an alias of `/account/notifications`.
+  if (item.action_url?.startsWith('/') && !item.action_url.startsWith('//')) return normalizeNotificationPath(item.action_url);
   const orderId = typeof item.metadata?.order_id === 'string' ? item.metadata.order_id : null;
   return orderId ? `/orders?order_id=${encodeURIComponent(orderId)}` : null;
 }

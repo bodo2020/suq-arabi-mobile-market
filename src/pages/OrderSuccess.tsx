@@ -2,7 +2,7 @@ import React from 'react';
 import { tapFeedback } from '@/lib/nativeFeel';
 import { track } from '@/lib/analytics';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { BellRing, Check, Home, PackageSearch, Copy, CheckCheck, ShieldCheck, Store } from 'lucide-react';
+import { Check, Home, PackageSearch, Copy, CheckCheck, ShieldCheck, Store } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import MainLayout from '@/components/layout/MainLayout';
 import { useToast } from '@/hooks/use-toast';
@@ -11,6 +11,7 @@ import OrderCelebration from '@/components/orders/OrderCelebration';
 import BrandMark from '@/components/brand/BrandMark';
 import { getMyOrderEta } from '@/lib/orderEta';
 import { getMyOrderDeliveryPin } from '@/lib/deliveryPin';
+import OrderPushAsk from '@/features/notifications/OrderPushAsk';
 
 const money = (value: number) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Number(value || 0));
 
@@ -146,10 +147,7 @@ const OrderSuccess = () => {
 
             <OrderEtaPanel eta={orderEta} detailed />
 
-            <div className="flex items-center gap-3 rounded-[22px] border border-[#d6eee0] bg-[#f1faf4] p-4 text-right">
-              <BellRing size={20} className="shrink-0 text-[#005931]" />
-              <p className="text-xs leading-6 text-[#1f4d36]">فعّل الإشعارات من مركز الإشعارات عشان يوصلك تنبيه أول ما حالة طلبك تتغير.</p>
-            </div>
+            <OrderPushAsk />
 
             <div className="space-y-2 pt-1">
               <button type="button" onClick={openTracking} className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[18px] bg-[#005931] text-base font-black text-white shadow-[0_10px_24px_rgba(0,89,49,0.22)] active:scale-[.98]">

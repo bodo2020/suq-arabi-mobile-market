@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "about": "Egyptian mobile normalizer cases. Same file in the POS (market-maadaoui-sells) and the customer app; the SQL normalize_eg_mobile_v1 must agree. e164 is the wa.me form (no plus), local is 01xxxxxxxxx; null means not an Egyptian mobile.",
+  "cases": [
+    { "input": "01012345678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "01112345678", "e164": "201112345678", "local": "01112345678" },
+    { "input": "01212345678", "e164": "201212345678", "local": "01212345678" },
+    { "input": "01512345678", "e164": "201512345678", "local": "01512345678" },
+    { "input": "+201012345678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "00201012345678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "201012345678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "1012345678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "010 1234 5678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "+20 10 1234-5678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "(010) 1234 5678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "+20 010 1234 5678", "e164": "201012345678", "local": "01012345678" },
+    { "input": "٠١٠١٢٣٤٥٦٧٨", "e164": "201012345678", "local": "01012345678" },
+    { "input": "+٢٠ ١٠١٢٣٤٥٦٧٨", "e164": "201012345678", "local": "01012345678" },
+    { "input": "۰۱۱۱۲۳۴۵۶۷۸", "e164": "201112345678", "local": "01112345678" },
+    { "input": "  01012345678  ", "e164": "201012345678", "local": "01012345678" },
+    { "input": "01312345678", "e164": null, "local": null },
+    { "input": "0101234567", "e164": null, "local": null },
+    { "input": "010123456789", "e164": null, "local": null },
+    { "input": "0233445566", "e164": null, "local": null },
+    { "input": "+966501234567", "e164": null, "local": null },
+    { "input": "96601005245096", "e164": null, "local": null },
+    { "input": "", "e164": null, "local": null },
+    { "input": null, "e164": null, "local": null },
+    { "input": "abc", "e164": null, "local": null }
+  ]
+}

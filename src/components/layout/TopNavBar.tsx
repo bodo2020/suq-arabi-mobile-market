@@ -45,6 +45,8 @@ interface TopNavBarProps {
   hideSearch?: boolean;
   hideCart?: boolean;
   pageTitle?: string;
+  /** Title pages: replaces the cart button at the end of the row (e.g. a settings link). */
+  endAction?: React.ReactNode;
   showBackButton?: boolean;
   onBack?: () => void;
   homeHero?: boolean;
@@ -70,6 +72,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
   hideSearch = false,
   hideCart = false,
   pageTitle,
+  endAction,
   showBackButton = false,
   onBack,
   homeHero = false,
@@ -272,7 +275,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
                 <button type="button" onClick={goBack} aria-label="رجوع" className="hdr-btn"><ArrowRight size={20} /></button>
               ) : <span className="hdr-spacer" aria-hidden="true" />}
               <h1 className="app-header__title"><BrandText>{pageTitle || 'سوبر ماركو'}</BrandText></h1>
-              {!hideCart ? (
+              {endAction ? endAction : !hideCart ? (
                 <Link to="/cart" className="hdr-btn" aria-label={cartCount > 0 ? `الشنطة، ${cartCount} منتجات` : 'الشنطة'}>
                   <BrandBagIcon size={21} strokeWidth={2.2} tone={cartCount > 0 ? 'brand' : 'mono'} />
                   {cartCount > 0 && <span className="hdr-badge">{cartCount > 99 ? '99+' : cartCount}</span>}

@@ -1,0 +1,59 @@
+/* Notifications rebuild (phase 1): offers sheet (AppPrompt), offers banner, preference center (AppPrefs). */
+
+/* Dark text on yellow buttons stays dark in dark mode (custom property: the dark-theme generator leaves it). */
+.nv4-optin-banner, .nv4-os-banner { --nv4-on-yellow: #17201B; }
+
+/* Bottom sheet «تحب نبلّغك بالعروض؟» */
+.nv4-sheet-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(10, 20, 14, .55); animation: nv4-fade .2s ease-out both; }
+.nv4-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; margin: 0 auto; max-width: 480px;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  border-radius: 26px 26px 0 0; background: #fff; color: #17201B; text-align: center;
+  padding: 14px 22px calc(28px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  animation: nv4-up .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+.nv4-sheet:focus { outline: none; }
+.nv4-sheet__grip { width: 44px; height: 5px; border-radius: 99px; background: #D3DAD5; }
+.nv4-sheet__icon { display: flex; width: 64px; height: 64px; align-items: center; justify-content: center; border-radius: 20px; background: #005931; color: #FFC120; }
+.nv4-sheet__title { margin: 0; font-size: 22px; font-weight: 700; }
+.nv4-sheet__text { margin: 0; color: #3B443F; font-size: 15px; line-height: 1.7; }
+.nv4-sheet__fine { margin: 0; color: #5B665F; font-size: 12px; line-height: 1.6; }
+.nv4-btn { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; }
+.nv4-btn--primary { min-height: 52px; background: #005931; color: #fff; font-weight: 600; }
+.nv4-btn--quiet { min-height: 48px; background: transparent; color: #3B443F; }
+.nv4-btn:disabled { opacity: .7; }
+.nv4-btn:focus-visible { outline: 2px solid #FFC120; outline-offset: 2px; }
+
+/* Offers page banner */
+.nv4-optin-banner { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; border-radius: 16px; background: #FFF4D1; padding: 12px 14px; color: #3B2E00; }
+.nv4-optin-banner__icon { display: flex; width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 12px; background: #005931; color: #FFC120; }
+.nv4-optin-banner__body { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; }
+.nv4-optin-banner__body strong { font-size: 15px; font-weight: 700; }
+.nv4-optin-banner__body span { font-size: 13px; line-height: 1.6; }
+.nv4-optin-banner__cta { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 4px; border: 0; border-radius: 10px; background: #FFC120; padding: 0 14px; color: var(--nv4-on-yellow); font-size: 14px; font-weight: 600; }
+.nv4-optin-banner__close { display: flex; width: 36px; height: 36px; flex-shrink: 0; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: #3B2E00; }
+
+/* Preference center */
+.nv4-prefs { display: flex; flex-direction: column; gap: 14px; }
+.nv4-os-banner { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border-radius: 14px; background: #FFF4D1; padding: 12px 14px; color: #3B2E00; font-size: 14px; line-height: 1.6; }
+.nv4-os-banner small { font-size: 13px; }
+.nv4-os-banner__btn { min-height: 44px; border: 0; border-radius: 10px; background: #FFC120; padding: 0 14px; color: var(--nv4-on-yellow); font-size: 14px; font-weight: 600; }
+.nv4-prefs__card { overflow: hidden; border-radius: 16px; background: #fff; }
+.nv4-prefs__row { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #ECEFEC; padding: 14px 16px; }
+.nv4-prefs__row:last-child { border-bottom: 0; }
+.nv4-prefs__text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.nv4-prefs__name { color: #17201B; font-size: 16px; font-weight: 600; }
+.nv4-prefs__note { color: #4E5A53; font-size: 13px; line-height: 1.5; }
+.nv4-prefs__row.is-locked .nv4-prefs__name { color: #4E5A53; }
+.nv4-prefs__skeleton { height: 64px; border-bottom: 1px solid #ECEFEC; background: linear-gradient(90deg, #eef3f0 25%, #e3ebe6 50%, #eef3f0 75%); background-size: 200% 100%; animation: nt-shimmer 1.2s linear infinite; }
+.nv4-prefs__footer { margin: 0; padding: 0 4px; color: #4E5A53; font-size: 13px; line-height: 1.7; }
+.nv4-switch { display: flex; width: 52px; height: 30px; flex: none; justify-content: flex-end; border: 0; border-radius: 99px; background: #B9C3BD; padding: 3px; }
+.nv4-switch.is-on { justify-content: flex-start; background: #005931; }
+.nv4-switch:disabled { cursor: not-allowed; opacity: .55; }
+.nv4-switch:focus-visible { outline: 2px solid #005931; outline-offset: 2px; }
+.nv4-switch__knob { display: block; width: 24px; height: 24px; border-radius: 99px; background: #fff; }
+.nv4-switch-slot { display: flex; width: 52px; height: 30px; flex: none; align-items: center; justify-content: center; }
+
+@keyframes nv4-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nv4-up { from { transform: translate3d(0, 100%, 0); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nv4-sheet, .nv4-sheet-overlay, .nv4-prefs__skeleton { animation: none; } }
