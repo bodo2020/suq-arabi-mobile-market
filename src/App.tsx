@@ -53,6 +53,7 @@ const Vouchers = lazy(() => import('./pages/Vouchers'));
 const CreditAccount = lazy(() => import('./pages/CreditAccount'));
 const Orders = lazy(() => import('./pages/PurchaseHistory'));
 const Notifications = lazy(() => import('./pages/Notifications'));
+const NotificationSettings = lazy(() => import('./pages/NotificationSettings'));
 const Favorites = lazy(() => import('./pages/Favorites'));
 const Address = lazy(() => import('./pages/Address'));
 const AddressManager = lazy(() => import('./pages/AddressManager'));
@@ -111,6 +112,8 @@ function CustomerRoutes() {
                       <Route path="/credit" element={<CreditAccount />} />
                       <Route path="/orders" element={<Orders />} />
                       <Route path="/notifications" element={<Notifications />} />
+                      <Route path="/account/notifications" element={<NotificationSettings />} />
+                      <Route path="/notifications/settings" element={<NotificationSettings />} />
                       <Route path="/favorites" element={<Favorites />} />
                       <Route path="/address" element={<Address />} />
                       <Route path="/add-address" element={<Address />} />

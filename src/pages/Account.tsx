@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  SlidersHorizontal,
   Ticket,
   UserRound,
   Wallet,
@@ -198,6 +199,7 @@ const Account = () => {
             <nav className="acc-card overflow-hidden" aria-label="إدارة الحساب">
               {[
                 { to: '/notifications', label: 'الإشعارات', description: 'تحديثات طلباتك والعروض', icon: Bell },
+                { to: '/account/notifications', label: 'إعدادات الإشعارات', description: 'اختار إيه اللي يوصلك: طلباتك، العروض، وغيرها', icon: SlidersHorizontal },
                 { to: '/address-manager', label: 'عناوين التوصيل', description: 'ضيف عنوان أو اختار الافتراضي', icon: MapPin },
                 { to: '/return-requests', label: 'طلبات الاسترجاع', description: 'تابع حالة أي استرجاع', icon: RotateCcw },
                 { to: '/edit-account', label: 'بياناتي', description: 'الاسم ورقم الموبايل', icon: UserRound },

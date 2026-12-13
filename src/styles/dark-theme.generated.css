@@ -221,7 +221,7 @@
 .dark .bg-white\/15.text-\[\#005931\],.dark .bg-white\/15 .text-\[\#005931\]{color:rgb(0 89 49)}
 .dark .bg-white\/15.text-\[\#b45309\],.dark .bg-white\/15 .text-\[\#b45309\]{color:rgb(180 83 9)}
 }
-/* ---- component CSS files: 408 declarations ---- */
+/* ---- component CSS files: 427 declarations ---- */
 /* App.css */
 @media screen {
 .dark .read-the-docs{color:rgb(173 173 173)}
@@ -841,6 +841,67 @@
 @media screen {
 .dark .pd-offer strong{color:rgb(240 208 124)}
 }
+/* features/notifications/notifications-v4.css */
+@media screen {
+.dark .nv4-sheet{background:rgb(23 28 26);color:rgb(172 195 182)}
+}
+@media screen {
+.dark .nv4-sheet__grip{background:rgb(40 47 44)}
+}
+@media screen {
+.dark .nv4-sheet__icon{color:rgb(237 196 90)}
+}
+@media screen {
+.dark .nv4-sheet__text{color:rgb(214 220 217)}
+}
+@media screen {
+.dark .nv4-sheet__fine{color:rgb(194 200 196)}
+}
+@media screen {
+.dark .nv4-btn--quiet{color:rgb(214 220 217)}
+}
+@media screen {
+.dark .nv4-optin-banner{background:rgb(57 50 28);color:rgb(241 216 126)}
+}
+@media screen {
+.dark .nv4-optin-banner__icon{color:rgb(237 196 90)}
+}
+@media screen {
+.dark .nv4-optin-banner__close{color:rgb(241 216 126)}
+}
+@media screen {
+.dark .nv4-os-banner{background:rgb(57 50 28);color:rgb(241 216 126)}
+}
+@media screen {
+.dark .nv4-prefs__card{background:rgb(23 28 26)}
+}
+@media screen {
+.dark .nv4-prefs__row{border-bottom:1px solid rgb(49 57 53)}
+}
+@media screen {
+.dark .nv4-prefs__name{color:rgb(172 195 182)}
+}
+@media screen {
+.dark .nv4-prefs__note{color:rgb(201 208 204)}
+}
+@media screen {
+.dark .nv4-prefs__row.is-locked .nv4-prefs__name{color:rgb(201 208 204)}
+}
+@media screen {
+.dark .nv4-prefs__skeleton{border-bottom:1px solid rgb(49 57 53);background:linear-gradient(90deg, rgb(34 44 38) 25%, rgb(37 48 41) 50%, rgb(34 44 38) 75%)}
+}
+@media screen {
+.dark .nv4-prefs__footer{color:rgb(201 208 204)}
+}
+@media screen {
+.dark .nv4-switch{background:rgb(50 59 55)}
+}
+@media screen {
+.dark .nv4-switch:focus-visible{outline:2px solid rgb(34 195 123)}
+}
+@media screen {
+.dark .nv4-switch__knob{background:rgb(23 28 26)}
+}
 /* index.css */
 @media screen {
 html.dark.native-android body,html.dark.native-android #root{background:rgb(27 31 29)}
@@ -913,31 +974,22 @@ html.dark.native-android body,html.dark.native-android #root{background:rgb(27 3
 }
 /* pages/notifications.css */
 @media screen {
-.dark .nt-filter{border:1px solid rgb(50 73 60);background:rgb(23 28 26);color:rgb(208 220 214)}
+.dark .nt-group{color:rgb(201 208 204)}
 }
 @media screen {
-.dark .nt-filter small{background:rgb(33 45 37);color:rgb(188 200 193)}
+.dark .nt-mark-all{color:rgb(126 241 189)}
 }
 @media screen {
-.dark .nt-filter.is-active{border-color:rgb(34 195 123)}
+.dark .nt-card{background:rgb(23 28 26)}
 }
 @media screen {
-.dark .nt-filter.is-active small{color:rgb(126 241 189)}
+.dark .nt-card:focus-visible{outline:2px solid rgb(34 195 123)}
 }
 @media screen {
-.dark .nt-group{color:rgb(185 195 190)}
+.dark .nt-icon--green{background:rgb(32 51 39);color:rgb(126 241 189)}
 }
 @media screen {
-.dark .nt-card{border:1px solid rgb(48 71 57);background:rgb(23 28 26)}
-}
-@media screen {
-.dark .nt-card.is-unread{border-color:rgb(44 87 60);background:linear-gradient(90deg, rgb(23 28 26) 60%, rgb(24 49 33))}
-}
-@media screen {
-.dark .nt-icon--green{background:rgb(28 51 39);color:rgb(126 241 189)}
-}
-@media screen {
-.dark .nt-icon--gold{color:rgb(239 200 107)}
+.dark .nt-icon--gold{background:rgb(59 52 29);color:rgb(241 211 126)}
 }
 @media screen {
 .dark .nt-icon--blue{background:rgb(25 36 51);color:rgb(90 136 237)}
@@ -949,19 +1001,19 @@ html.dark.native-android body,html.dark.native-android #root{background:rgb(27 3
 .dark .nt-icon--red{background:rgb(50 25 25);color:rgb(224 102 102)}
 }
 @media screen {
-.dark .nt-title{color:rgb(156 211 184)}
+.dark .nt-icon--grey{background:rgb(30 35 33);color:rgb(214 220 217)}
 }
 @media screen {
-.dark .nt-time{color:rgb(162 175 167)}
+.dark .nt-title{color:rgb(172 195 182)}
 }
 @media screen {
-.dark .nt-text{color:rgb(195 205 199)}
+.dark .nt-text{color:rgb(214 220 217)}
 }
 @media screen {
-.dark .nt-tag{background:rgb(33 43 36);color:rgb(188 200 193)}
+.dark .nt-time{color:rgb(194 200 196)}
 }
 @media screen {
-.dark .nt-action svg{color:rgb(237 196 90)}
+.dark .nt-more{border:1px solid rgb(60 71 66);background:rgb(23 28 26);color:rgb(172 195 182)}
 }
 @media screen {
 .dark .nt-skeleton{background:linear-gradient(90deg, rgb(34 44 38) 25%, rgb(37 48 41) 50%, rgb(34 44 38) 75%)}

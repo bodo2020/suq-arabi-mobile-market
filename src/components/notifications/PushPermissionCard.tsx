@@ -3,18 +3,20 @@ import { BellRing } from 'lucide-react';
 import BrandLoader from '@/components/ui/BrandLoader';
 import { useToast } from '@/hooks/use-toast';
 import { getNativePushPermission, requestCustomerPushPermissionAndRegister } from '@/services/pushNotifications';
+import { APP_SETTINGS_STEPS, openAppSettings } from '@/lib/openAppSettings';
 
 type State = 'loading' | 'prompt' | 'denied' | 'hidden';
 
 /**
- * Notification center: lets a customer turn phone notifications on later
- * (the one-time prompt after sign-in may have been missed or dismissed).
+ * Inbox: lets a customer turn phone notifications on when they choose to
+ * (the app no longer shows the OS prompt by itself after sign-in).
  * Hidden on the web, in builds without push, and once permission is granted.
  */
 export default function PushPermissionCard() {
   const { toast } = useToast();
   const [state, setState] = useState<State>('loading');
   const [busy, setBusy] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -32,7 +34,7 @@ export default function PushPermissionCard() {
       const result = await requestCustomerPushPermissionAndRegister();
       if (result === 'granted') {
         setState('hidden');
-        toast({ title: 'تم تفعيل الإشعارات', description: 'هيوصلك تحديث طلبك والعروض المهمة على الموبايل.' });
+        toast({ title: 'تم تفعيل الإشعارات', description: 'هيوصلك تحديث طلبك على الموبايل أول بأول.' });
       } else {
         setState(result === 'denied' ? 'denied' : 'hidden');
       }
@@ -50,7 +52,7 @@ export default function PushPermissionCard() {
         <h2 className="text-sm font-extrabold text-[#10241a]">فعّل إشعارات الموبايل</h2>
         {state === 'prompt' ? (
           <>
-            <p className="mt-1 text-[13px] leading-6 text-slate-600">عشان يوصلك تنبيه أول ما حالة طلبك تتغير، وتعرف العروض أول بأول.</p>
+            <p className="mt-1 text-[13px] leading-6 text-slate-600">عشان يوصلك تنبيه أول ما حالة طلبك تتغير.</p>
             <button
               type="button"
               onClick={() => void enable()}
@@ -62,9 +64,17 @@ export default function PushPermissionCard() {
             </button>
           </>
         ) : (
-          <p className="mt-1 text-[13px] leading-6 text-slate-600">
-            الإشعارات مقفولة للتطبيق. افتح <strong>إعدادات الموبايل ← التطبيقات ← سوبر ماركو ← الإشعارات</strong> وفعّلها.
-          </p>
+          <>
+            <p className="mt-1 text-[13px] leading-6 text-slate-600">إشعارات الموبايل مقفولة من إعدادات التليفون.</p>
+            <button
+              type="button"
+              onClick={() => void openAppSettings().then(opened => { if (!opened) setShowSteps(true); })}
+              className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#005931] px-4 text-sm font-bold text-white"
+            >
+              افتحها من الإعدادات
+            </button>
+            {showSteps && <p className="mt-2 text-[13px] leading-6 text-slate-600">{APP_SETTINGS_STEPS}</p>}
+          </>
         )}
       </div>
     </section>
