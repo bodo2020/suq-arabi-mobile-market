@@ -82,6 +82,8 @@
           if (/bot|crawl|spider|slurp|google|lighthouse|headless|facebookexternalhit|whatsapp/i.test(ua)) return;
           var host = location.hostname;
           if (host === 'localhost' || host === '127.0.0.1' || /\.local$/.test(host)) return;
+          // TEST ONLY (drop before merge): the home test link stays on the website on Android.
+          if (/^(suq-arabi-mobile-market|home-test)\./.test(host)) return;
           if (/^\/(update-password|delete-account|privacy)/.test(location.pathname)) return;
           var STAY = 'marko:stay-on-web';
           if (/(^|[?&])web=1(&|$)/.test(location.search.slice(1))) { localStorage.setItem(STAY, '1'); return; }
