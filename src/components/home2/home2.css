@@ -1,0 +1,64 @@
+/* Redesigned home (layout v2). Brand: green #005931, yellow #FFC120, Thmanyah. */
+.home2 {
+  --h2-green: #005931;
+  --h2-yellow: #ffc120;
+  --h2-ink: #14241b;
+  --h2-muted: #56645b;
+  --h2-surface: #f4f6f3;
+  --h2-green-100: #e8f3ec;
+  --h2-yellow-100: #fff6db;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.home2-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.home2-title { margin: 0; font-size: 19px; line-height: 1.3; font-weight: 900; color: var(--h2-ink); }
+.home2-more { font-size: 13px; font-weight: 800; color: var(--h2-green); white-space: nowrap; min-height: 32px; display: inline-flex; align-items: center; }
+.home2-rail { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.home2-rail__item { width: 148px; flex: 0 0 148px; scroll-snap-align: start; }
+@media (min-width: 768px) { .home2-rail__item { width: 172px; flex-basis: 172px; } }
+
+/* Category chips */
+.home2-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -4px; padding: 2px 4px 4px; }
+.home2-chip { flex: 0 0 auto; width: 68px; min-height: 72px; display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--h2-ink); text-decoration: none; }
+.home2-chip__img { width: 48px; height: 48px; border-radius: 999px; background: var(--h2-green-100); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--h2-green); }
+.home2-chip__img img { width: 100%; height: 100%; object-fit: cover; }
+.home2-chip__label { font-size: 11.5px; line-height: 1.25; font-weight: 700; text-align: center; max-width: 68px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.home2-chip--all .home2-chip__label { color: var(--h2-green); font-weight: 900; }
+
+/* Offers band */
+.home2-offers { background: var(--h2-yellow-100); border-radius: 22px; padding: 14px 12px 10px; }
+
+/* Trust lines */
+.home2-trust { list-style: none; margin: 0; padding: 12px 14px; background: #fff; border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+.home2-trust li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--h2-green); }
+
+/* «على مزاجك» */
+.home2-bundle { flex: 0 0 220px; min-height: 150px; display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 20px; background: var(--h2-green-100); color: var(--h2-ink); text-decoration: none; scroll-snap-align: start; }
+.home2-bundle__icon { width: 40px; height: 40px; border-radius: 14px; background: #fff; color: var(--h2-green); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.home2-bundle__title { font-size: 15px; font-weight: 900; color: var(--h2-green); }
+.home2-bundle__sub { font-size: 12px; color: var(--h2-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home2-bundle__cta { margin-top: auto; font-size: 12px; font-weight: 800; color: var(--h2-green); }
+
+/* All categories */
+.home2-catgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .home2-catgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .home2-catgrid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.home2-cattile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: #fff; border-radius: 14px; color: var(--h2-ink); text-decoration: none; font-size: 12px; font-weight: 700; text-align: center; min-height: 96px; }
+.home2-cattile img, .home2-cattile__blank { width: 52px; height: 52px; object-fit: contain; border-radius: 12px; }
+.home2-cattile__blank { background: var(--h2-green-100); }
+
+/* Bag summary above the bottom bar (the bar is 68px high, 12px from the edge). */
+.home2-minicart {
+  position: fixed; left: 12px; right: 12px; z-index: 49;
+  bottom: calc(0.75rem + 68px + 10px + var(--safe-area-bottom));
+  min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 8px 8px 14px; border-radius: 18px; background: var(--h2-ink); color: #fff;
+  box-shadow: 0 8px 22px rgba(20, 36, 27, .28);
+}
+.home2-minicart__info { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.home2-minicart__info strong { font-size: 14px; font-weight: 800; }
+.home2-minicart__info span { font-size: 12px; font-weight: 700; color: var(--h2-yellow); }
+.home2-minicart__cta { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border-radius: 14px; background: var(--h2-yellow); color: var(--h2-ink); font-size: 14px; font-weight: 900; text-decoration: none; }
+/* Room so the bag summary never covers the last tiles. */
+.home2:has(.home2-minicart) { padding-bottom: 72px; }

@@ -96,7 +96,26 @@ const TrackedSection = ({
   );
 };
 
-const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { hidePromotions?: boolean; showBanners?: boolean }) => {
+// The redesigned home (layout v2) draws its own categories, so it keeps the rest
+// of the published sections in this order: products first, banners lower down.
+const V2_ORDER: Partial<Record<HomeSectionConfig['section_type'], number>> = {
+  buy_again: 0,
+  product_collection: 1,
+  featured_products: 2,
+  smart_recommendations: 3,
+  best_sellers: 4,
+  hero_banners: 5,
+  new_arrivals: 6,
+  category_rails: 7,
+};
+
+// v2 shows «الأكثر مبيعًا» only when real sales back it: the top product sold at
+// least this many in the last month.
+const V2_BEST_SELLER_FLOOR = 10;
+
+// In v2 the page splits the sections in two parts with its own blocks between them:
+// 'top' is the product rails (ranks 0-3), 'bottom' is everything after them.
+const DynamicHomeSections = ({ hidePromotions = false, showBanners = false, layout = 'v1', part }: { hidePromotions?: boolean; showBanners?: boolean; layout?: 'v1' | 'v2'; part?: 'top' | 'bottom' }) => {
   const navigate = useNavigate();
   const { user } = useUser();
   const guestSessionKey = React.useMemo(() => getHomeAnalyticsSessionKey(), []);
@@ -121,8 +140,19 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
   const sections = React.useMemo<HomeSectionConfig[]>(() => {
     const configured = homeQuery.data?.sections;
     const available = configured?.length ? configured : defaultHomeSections;
-    return hidePromotions ? available.filter(section => section.section_type === 'hero_banners' ? showBanners : !/(عروض|خصومات|فلاش|offers|flash)/i.test(section.title || '')) : available;
-  }, [homeQuery.data, hidePromotions, showBanners]);
+    const shown = hidePromotions ? available.filter(section => section.section_type === 'hero_banners' ? showBanners : !/(عروض|خصومات|فلاش|offers|flash)/i.test(section.title || '')) : available;
+    if (layout !== 'v2') return shown;
+    return shown
+      .filter(section => section.section_type !== 'categories')
+      .map((section, index) => ({ section, index }))
+      .sort((a, b) => (V2_ORDER[a.section.section_type] ?? 9) - (V2_ORDER[b.section.section_type] ?? 9) || a.index - b.index)
+      .map(({ section }) => section)
+      .filter(section => {
+        if (!part) return true;
+        const rank = V2_ORDER[section.section_type] ?? 9;
+        return part === 'top' ? rank <= 3 : rank > 3;
+      });
+  }, [homeQuery.data, hidePromotions, showBanners, layout, part]);
 
   const needsBanners = sections.some(section => section.section_type === 'hero_banners');
   const needsCategories = sections.some(section => section.section_type === 'categories');
@@ -223,6 +253,10 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
   });
 
   if (branchQuery.isLoading || homeQuery.isLoading) {
+    if (layout === 'v2') {
+      if (part === 'bottom') return null;
+      return <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <ProductCardSkeleton key={i} />)}</div>;
+    }
     return <div className="space-y-7"><BannerSkeleton /><div className="rounded-3xl bg-white p-4"><div className="grid grid-cols-3 gap-3 sm:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <CategorySkeleton key={i} />)}</div></div></div>;
   }
 
@@ -290,6 +324,10 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
       if (!branchQuery.data) return null;
       const loading = catalogQuery.isLoading || bestSellersQuery.isLoading;
       if (!loading && !bestPicks.length) return null;
+      if (layout === 'v2') {
+        const top = Math.max(0, ...(sold ? [...sold.values()] : []));
+        if (loading || (bestSellersQuery.data?.windowDays || 0) > 31 || top < V2_BEST_SELLER_FLOOR) return null;
+      }
       const windowDays = bestSellersQuery.data?.windowDays || 7;
       const subtitle = windowDays <= 7 ? 'أكتر حاجات اتباعت الأسبوع ده' : windowDays <= 31 ? 'أكتر حاجات اتباعت الشهر ده' : 'أكتر حاجات بيطلبها عملاءنا';
       return renderProductRail(bestPicks, loading, sectionTitle || 'الأكثر مبيعًا', sectionSubtitle || subtitle);
