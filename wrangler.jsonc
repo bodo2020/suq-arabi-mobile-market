@@ -1,7 +1,7 @@
 {
   // Customer web app «سوبر ماركو» on Cloudflare (free): https://shop.super-marko.workers.dev
   // Deploy: npm run build && npx wrangler deploy   (the Android app is built separately; see ANDROID-RELEASE.md)
-  "name": "shop",
+  "name": "home-test",
   "compatibility_date": "2026-12-10",
   // Link previews for shared product links (WhatsApp, Facebook...): the product's name, photo and price.
   // Only /product/* runs this code (cloudflare/shop/README.md); everything else stays plain static files, which are
