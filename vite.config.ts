@@ -1,17 +1,31 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
+import { createRequire } from "module";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { visualizer } from "rollup-plugin-visualizer";
 
+// TEST ONLY (home-test build): Cloudflare's build machine could not load @swc/core's native file, so fall back to
+// the Babel plugin there and print why. Dropped before merge.
+async function reactPlugin() {
+  try {
+    createRequire(import.meta.url)("@swc/core");
+    const swc = await import("@vitejs/plugin-react-swc");
+    return swc.default();
+  } catch (e) {
+    console.warn("[home-test] @swc/core did not load, building with @vitejs/plugin-react instead:", (e as { cause?: unknown })?.cause ?? e);
+    const babel = await import("@vitejs/plugin-react");
+    return babel.default();
+  }
+}
+
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(async ({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
   },
   plugins: [
-    react(),
+    await reactPlugin(),
     mode === 'development' &&
     componentTagger(),
     // `ANALYZE=1 npm run build` writes dist/stats.html: what makes each file big.
