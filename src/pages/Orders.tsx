@@ -23,6 +23,7 @@ import MainLayout from '@/components/layout/MainLayout';
 import TopNavBar from '@/components/layout/TopNavBar';
 import OrderTimeline from '@/components/orders/OrderTimeline';
 import OrderSubstitutionPanel from '@/components/orders/OrderSubstitutionPanel';
+import WalletPaymentCard from '@/components/orders/WalletPaymentCard';
 import OrderEtaPanel from '@/components/orders/OrderEtaPanel';
 import RatingPopup from '@/components/orders/RatingPopup';
 import { getMyOrderEtas, type OrderEta } from '@/lib/orderEta';
@@ -757,6 +758,10 @@ const Orders = () => {
                               </div>
                             </section>
                           </div>
+
+                          {order.payment_method === 'wallet' && !order.is_combined && !['cancelled', 'delivered'].includes(order.status) && (
+                            <div className="mt-5"><WalletPaymentCard orderId={order.id} /></div>
+                          )}
 
                           <OrderSubstitutionPanel orderId={order.id} />
 

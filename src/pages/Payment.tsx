@@ -57,6 +57,14 @@ const Payment = () => {
   const [copiedOrderNumber, setCopiedOrderNumber] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!receiptFile) { setReceiptPreview(null); return; }
+    const url = URL.createObjectURL(receiptFile);
+    setReceiptPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [receiptFile]);
 
   const pickReceipt = (file?: File) => {
     if (!file) return;
@@ -70,7 +78,7 @@ const Payment = () => {
   // The receipt goes up first; the order is only confirmed after the upload succeeds.
   const confirmWalletOrder = async () => {
     if (!receiptFile) {
-      toast({ title: 'ارفع صورة وصل التحويل الأول', variant: 'destructive' });
+      toast({ title: 'اختار صورة التحويل الأول', variant: 'destructive' });
       return;
     }
     setReceiptUploading(true);
@@ -78,7 +86,7 @@ const Payment = () => {
       await uploadPaymentReceipt(receiptFile, requestId);
     } catch {
       setReceiptUploading(false);
-      toast({ title: 'تعذر رفع الوصل', description: 'حاول مرة تانية.', variant: 'destructive' });
+      toast({ title: 'تعذر رفع الصورة', description: 'حاول مرة تانية.', variant: 'destructive' });
       return;
     }
     setReceiptUploading(false);
@@ -622,8 +630,17 @@ const Payment = () => {
             <div className="rounded-2xl bg-[#fffaeb] p-4 text-center ring-1 ring-[#f1d78a]"><p className="mb-1 text-sm">المبلغ المطلوب</p><p className="text-2xl font-black text-[#005931]">{money(payableTotal)} ج.م</p>{voucherAmount > 0 && <p className="mt-1 text-xs text-emerald-700">تم خصم {money(voucherAmount)} ج.م بكوبون الخصم</p>}</div>
             <div className="space-y-2"><p className="text-sm">حوّل المبلغ عبر فودافون كاش أو انستا باي إلى:</p><div className="flex items-center justify-between rounded-xl bg-muted p-3"><span className="font-mono text-lg font-bold">{WALLET_PHONE_NUMBER}</span><Button variant="ghost" size="sm" onClick={() => copyToClipboard(WALLET_PHONE_NUMBER, 'phone')} className="h-8 w-8 p-0">{copiedPhone ? <CheckCheck className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}</Button></div></div>
             <div className="space-y-2"><p className="text-sm">مرجع الطلب:</p><div className="flex items-center justify-between gap-2 rounded-xl bg-muted p-3"><span className="min-w-0 break-all font-mono text-xs font-medium">{orderReference}</span><Button variant="ghost" size="sm" onClick={() => copyToClipboard(orderReference, 'order')} className="h-8 w-8 shrink-0 p-0">{copiedOrderNumber ? <CheckCheck className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}</Button></div></div>
-            <div className="space-y-2"><p className="text-sm">ارفع صورة وصل التحويل:</p><label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed p-3 text-sm"><span className="min-w-0 truncate">{receiptFile ? receiptFile.name : 'اختار صورة الوصل'}</span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={event => pickReceipt(event.target.files?.[0])} /><ReceiptText className="h-4 w-4 shrink-0" /></label></div>
-            <button type="button" onClick={() => void confirmWalletOrder()} className="pay-confirm" disabled={isLoading || receiptUploading}>{receiptUploading ? 'جاري رفع الوصل...' : isLoading ? 'جاري تأكيد الطلب...' : 'حوّلت، أكّد الطلب'}</button>
+            <div className="space-y-2">
+              <p className="text-sm font-bold">صورة التحويل</p>
+              {receiptPreview && <img src={receiptPreview} alt="صورة التحويل اللي اخترتها" className="mx-auto max-h-44 rounded-xl border object-contain" />}
+              <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed p-3 text-sm focus-within:ring-2 focus-within:ring-[#005931]">
+                <span className="font-bold">{receiptFile ? 'غيّر الصورة' : 'اختار صورة التحويل'}</span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={event => pickReceipt(event.target.files?.[0])} />
+                <ReceiptText className="h-4 w-4 shrink-0" />
+              </label>
+              <p className="text-xs leading-5 text-gray-600">خلي رقم العملية والمبلغ ظاهرين. هنقراهم من الصورة، ومش محتاج تكتب حاجة.</p>
+            </div>
+            <button type="button" onClick={() => void confirmWalletOrder()} className="pay-confirm" disabled={isLoading || receiptUploading}>{receiptUploading ? 'بنرفع الصورة…' : isLoading ? 'بنأكّد طلبك…' : 'ابعت الصورة وأكّد الطلب'}</button>
           </div>
         </DialogContent>
       </Dialog>

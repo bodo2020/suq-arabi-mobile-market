@@ -32,3 +32,22 @@ export async function uploadPaymentReceipt(file: File, requestId: string): Promi
   if (error || !data?.storage_path) throw new Error('receipt_upload_failed');
   return data.storage_path as string;
 }
+
+export type WalletPaymentStatus = {
+  state: 'confirmed' | 'checking' | 'review' | 'unclear' | 'no_receipt';
+  due: number;
+  reference: string | null;
+  provider: 'vodafone_cash' | 'instapay' | null;
+};
+
+const rpc = supabase.rpc.bind(supabase) as unknown as (
+  name: string,
+  args: Record<string, unknown>,
+) => Promise<{ data: unknown; error: { message?: string } | null }>;
+
+/** Null when the order was not paid by wallet. */
+export async function getMyWalletPaymentStatus(orderId: string): Promise<WalletPaymentStatus | null> {
+  const { data, error } = await rpc('my_wallet_payment_status_v1', { p_order_id: orderId });
+  if (error) throw new Error(error.message || 'WALLET_PAYMENT_STATUS_FAILED');
+  return (data as WalletPaymentStatus | null) ?? null;
+}
