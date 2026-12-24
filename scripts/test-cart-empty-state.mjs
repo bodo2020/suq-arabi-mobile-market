@@ -12,7 +12,7 @@ const routes = read('src/App.tsx');
 
 assert.match(page, /import CartEmptyState from '@\/components\/cart\/CartEmptyState'/);
 assert.match(page, /<CartEmptyState \/>/);
-assert.match(page, /showSteps=\{!\(isInitialized && items\.length === 0\)\}/);
+assert.match(page, /showSteps=\{!bagEmpty\}/);
 assert.match(page, /!isInitialized \? <div className="cart-loading"/);
 assert.match(page, /: !items\.length \?/);
 assert.match(page, /<CheckoutLayout/);
