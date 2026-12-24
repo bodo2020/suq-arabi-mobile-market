@@ -6,6 +6,7 @@ import TopNavBar from '@/components/layout/TopNavBar';
 import StoreStructuredData from '@/components/seo/StoreStructuredData';
 import DynamicHomeSections from '@/components/sections/DynamicHomeSections';
 import ActiveDeliveryStrip from '@/components/orders/ActiveDeliveryStrip';
+import InStoreOrderCard from '@/components/orders/InStoreOrderCard';
 import SeasonRail from '@/components/sections/SeasonRail';
 import { useCustomerDeliveryHeader } from '@/hooks/useCustomerDeliveryHeader';
 
@@ -49,7 +50,7 @@ const Index = () => {
             </strong>
         </button>
 
-        <div className="mb-5 empty:hidden"><ActiveDeliveryStrip /></div>
+        <div className="home-orders mb-5 space-y-2 empty:hidden"><ActiveDeliveryStrip /><InStoreOrderCard /></div>
         <SeasonRail />
         <DynamicHomeSections hidePromotions showBanners />
       </div>

@@ -5,6 +5,8 @@ import { ChevronLeft, ChefHat, ClipboardList, Tv, Trash2, BookOpen } from 'lucid
 import ProductCard from '@/components/ui/ProductCard';
 import ProductCardSkeleton from '@/components/ui/ProductCardSkeleton';
 import { useBranch } from '@/contexts/BranchContext';
+import { useBranchOffers } from '@/hooks/useBranchOffers';
+import { useBranchProducts } from '@/hooks/useBranchProducts';
 import { useUser } from '@/contexts/UserContext';
 import { normalizeArabicSearch } from '@/lib/arabicSearch';
 import { getSmartGroups } from '@/lib/smartShopping';
@@ -18,11 +20,6 @@ type SearchDiscoveryProps = {
 };
 
 const available = (product: Product) => Number(product.quantity || 0) > 0;
-const isOffer = (product: Product) => {
-  const price = Number(product.price || 0);
-  const offer = Number(product.offer_price || 0);
-  return available(product) && price > 0 && offer > 0 && offer < price;
-};
 
 function ProductRail({ title, products, href }: { title: string; products: Product[]; href?: string }) {
   if (!products.length) return null;
@@ -77,12 +74,11 @@ export default function SearchDiscovery({ recent, onSearch, onClearRecent }: Sea
     staleTime:300_000,
     refetchOnWindowFocus:false,
   });
+  // Most recommended products are older than the 180 newest above, so they are asked for by id.
+  const ranked = useBranchProducts(rankedIds.data, { loadCatalog: false });
   const recommendations = useMemo(() => {
     const inStock = products.filter(available);
-    const byId = new Map(inStock.map(product => [product.id, product]));
-    const recommended = (rankedIds.data || [])
-      .map(id => byId.get(id))
-      .filter((product): product is Product => Boolean(product));
+    const recommended = ranked.products.filter(available);
 
     // Recent *local* searches provide a small relevance boost without
     // treating hypothetical user behavior as personal recommendations.
@@ -99,15 +95,10 @@ export default function SearchDiscovery({ recent, onSearch, onClearRecent }: Sea
       seen.add(product.id);
       return true;
     }).slice(0, 10);
-  }, [products, rankedIds.data, recent]);
+  }, [products, ranked.products, recent]);
 
-  const offers = useMemo(() => products
-    .filter(isOffer)
-    .sort((a, b) => {
-      const first = (Number(a.price) - Number(a.offer_price)) / Math.max(1, Number(a.price));
-      const second = (Number(b.price) - Number(b.offer_price)) / Math.max(1, Number(b.price));
-      return second - first;
-    }).slice(0, 10), [products]);
+  const branchOffers = useBranchOffers(Boolean(branchId));
+  const offers = branchOffers.offers.slice(0, 10);
 
   const queryChips = useMemo(() => {
     // Use actual catalog names to avoid suggestions that lead nowhere.

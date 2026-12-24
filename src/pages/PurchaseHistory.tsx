@@ -13,6 +13,7 @@ import {
   Package,
   ReceiptText,
   RefreshCw,
+  RotateCcw,
   ShoppingBag,
   Store,
   Truck,
@@ -22,6 +23,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import MainLayout from '@/components/layout/MainLayout';
 import TopNavBar from '@/components/layout/TopNavBar';
+import OrderProgress from '@/components/orders/OrderProgress';
 import OrderTimeline from '@/components/orders/OrderTimeline';
 import { supabase } from '@/lib/supabase';
 import {
@@ -32,6 +34,9 @@ import { useUser } from '@/contexts/UserContext';
 
 import { useMyCustomerId } from '@/hooks/useMyCustomerId';
 import { useToast } from '@/hooks/use-toast';
+import { useReorder } from '@/hooks/useReorder';
+import { productsCount } from '@/lib/arabicCount';
+import { pastItemName, reorderableIds } from '@/lib/reorder';
 import { cancelMyOrder, useActiveDeliveries } from '@/lib/activeDeliveries';
 import {
   AlertDialog,
@@ -46,7 +51,9 @@ import {
 type TabType = 'current' | 'online' | 'store';
 
 type PurchaseItem = {
+  product_id?: string | null;
   name?: string;
+  product_name?: string;
   quantity?: number;
   price?: number;
   total?: number;
@@ -239,6 +246,7 @@ export default function PurchaseHistory() {
   );
 
   const { toast } = useToast();
+  const { reorder, busyId: reorderingId, ready: bagReady } = useReorder();
   const [cancelTarget, setCancelTarget] = useState<PurchaseRow | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const confirmCancel = async () => {
@@ -430,7 +438,7 @@ export default function PurchaseHistory() {
                               </span>
                             ))}
                             <span className="mr-2.5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
-                              {itemCount.toLocaleString('ar-EG')} {itemCount === 1 ? 'منتج' : 'منتجات'}
+                              {productsCount(itemCount)}
                             </span>
                           </div>
                           <div className="shrink-0 text-left">
@@ -460,14 +468,15 @@ export default function PurchaseHistory() {
                               إلغاء الطلب
                             </button>
                           )}
-                          {!isCurrent && (
+                          {!isCurrent && reorderableIds(items).length > 0 && (
                             <button
                               type="button"
-                              onClick={() => navigate('/')}
-                              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#005931] text-[13px] font-bold text-white"
+                              onClick={() => void reorder(purchase.id, items)}
+                              disabled={!bagReady || Boolean(reorderingId)}
+                              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#005931] text-[13px] font-bold text-white disabled:opacity-60"
                             >
-                              <ShoppingBag size={16} />
-                              تسوق تاني
+                              <RotateCcw size={16} className={reorderingId === purchase.id ? 'animate-spin' : ''} />
+                              {reorderingId === purchase.id ? 'بنجهّزه…' : 'اطلبه تاني'}
                             </button>
                           )}
                         </div>
@@ -538,7 +547,7 @@ export default function PurchaseHistory() {
                                       {item.image_url ? <img src={item.image_url} alt="" className="h-full w-full object-contain" loading="lazy" decoding="async" /> : <Box size={18} className="text-slate-400" />}
                                     </span>
                                     <div className="min-w-0 flex-1">
-                                      <p className="line-clamp-2 text-[13px] font-semibold leading-5">{item.name || 'منتج'}</p>
+                                      <p className="line-clamp-2 text-[13px] font-semibold leading-5">{pastItemName(item)}</p>
                                       <p className="mt-0.5 text-[11px] text-slate-500">
                                         {quantity.toLocaleString('ar-EG')} {item.unit_of_measure === 'weight' ? 'كجم' : item.is_bulk ? 'جملة' : 'قطعة'} × {formatMoney(price)}
                                         {purchase.is_multi_store && item.merchant_name ? ` · ${item.merchant_name}` : ''}
@@ -657,31 +666,3 @@ export default function PurchaseHistory() {
 
 /** Orders that have not left the store yet can be cancelled by the customer. */
 const CANCELLABLE_STATUSES = new Set(['pending', 'confirmed', 'preparing', 'ready']);
-
-const PROGRESS_STEPS = [
-  { label: 'اتأكد', statuses: ['pending', 'confirmed'] },
-  { label: 'بيتجهز', statuses: ['preparing', 'ready'] },
-  { label: 'خرج', statuses: ['shipped'] },
-  { label: 'وصل', statuses: ['delivered'] },
-];
-
-/** Four-step progress bar: confirmed, preparing, out for delivery, delivered. */
-function OrderProgress({ status }: { status: string }) {
-  const current = Math.max(0, PROGRESS_STEPS.findIndex(step => step.statuses.includes(status)));
-  return (
-    <ol className="mt-4 grid grid-cols-4 gap-1.5" aria-label="مراحل الطلب">
-      {PROGRESS_STEPS.map((step, index) => {
-        const done = index < current;
-        const isActive = index === current;
-        return (
-          <li key={step.label} className="min-w-0">
-            <span className={`block h-1.5 rounded-full ${done || isActive ? 'bg-[#005931]' : 'bg-[#e3ece6] dark:bg-white/10'} ${isActive ? 'animate-pulse' : ''}`} />
-            <span className={`mt-1.5 block truncate text-center text-[11px] font-bold ${isActive ? 'text-[#005931] dark:text-[#8fe0b4]' : done ? 'text-slate-600' : 'text-slate-400'}`}>
-              {step.label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}

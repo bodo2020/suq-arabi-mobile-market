@@ -8,7 +8,11 @@ import CategoryTile, { CategoryOffersBanner } from '@/components/categories/Cate
 import { useCustomerDeliveryHeader } from '@/hooks/useCustomerDeliveryHeader';
 import { getCategories } from '@/lib/supabase';
 import { useBranchCatalog } from '@/hooks/useBranchCatalog';
-import { buildCategoryCovers } from '@/lib/categoryCovers';
+import { useBranchOffers } from '@/hooks/useBranchOffers';
+import { useSectionStock } from '@/hooks/useSectionStock';
+import { offersCount } from '@/lib/arabicCount';
+import { buildCategoryCovers, pickImages } from '@/lib/categoryCovers';
+import { discountPercent } from '@/lib/offers';
 import { categoryArt, categoryStyle } from '@/lib/categoryStyle';
 import '@/components/categories/category-tiles.css';
 
@@ -27,11 +31,15 @@ const Categories = () => {
   // Same cached catalog as the home page; the card photos are picked here.
   const catalogQuery = useBranchCatalog();
   const covers = useMemo(() => (catalogQuery.data ? buildCategoryCovers(catalogQuery.data) : undefined), [catalogQuery.data]);
+  // Hide sections with nothing to order in this branch (once we know).
+  const stock = useSectionStock(categoriesQuery.data, catalogQuery.data);
   const tiles = useMemo(() => {
     const list = (categoriesQuery.data || []).map((category, index) => ({ category, ...categoryStyle(category.name, index) }));
-    // Hide sections with nothing to order in this branch (once we know).
-    return covers ? list.filter(tile => (covers.counts[tile.category.id] || 0) > 0) : list;
-  }, [categoriesQuery.data, covers]);
+    return stock ? list.filter(tile => (stock[tile.category.id] || 0) > 0) : list;
+  }, [categoriesQuery.data, stock]);
+  const { offers } = useBranchOffers(Boolean(catalogQuery.branchId));
+  const offerImages = useMemo(() => pickImages(offers), [offers]);
+  const topDiscount = useMemo(() => offers.reduce((max, product) => Math.max(max, discountPercent(product)), 0), [offers]);
 
   const loading = categoriesQuery.isLoading && !categoriesQuery.data;
 
@@ -59,11 +67,11 @@ const Categories = () => {
           </div>
         ) : tiles.length ? (
           <div className="cat-grid">
-            {covers && covers.offers.length > 0 && (
+            {offers.length > 0 && (
               <CategoryOffersBanner
-                title="عروض الأسبوع"
-                subtitle="خصومات على حاجات البيت"
-                images={covers.offers}
+                title="أقوى العروض"
+                subtitle={`${offersCount(offers.length)} · خصومات لحد ${topDiscount.toLocaleString('ar-EG')}٪`}
+                images={offerImages}
                 onClick={() => navigate('/offers')}
               />
             )}

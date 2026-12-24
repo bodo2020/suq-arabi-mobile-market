@@ -1,7 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { cdnHome, pickHomeSections } from '@/lib/catalogCdn';
 
-export type HomeSectionType = 'hero_banners' | 'categories' | 'featured_products' | 'product_collection' | 'smart_recommendations' | 'new_arrivals' | 'category_rails' | 'best_sellers' | 'buy_again';
+export type HomeSectionType = 'hero_banners' | 'categories' | 'featured_products' | 'product_collection' | 'smart_recommendations' | 'new_arrivals' | 'category_rails' | 'best_sellers' | 'buy_again'
+  /** Built into the app (see withBuiltInSections); the server can place them too. */
+  | 'last_order' | 'offers' | 'recipes';
 export type HomeEventType = 'impression' | 'click' | 'add_to_cart';
 export type HomeExperimentVariant = 'A' | 'B';
 
@@ -74,6 +76,30 @@ export const defaultHomeSections: HomeSectionConfig[] = [
   { id: 'fallback-new', section_key: 'fallback-new', section_type: 'new_arrivals', title: 'وصل جديد', sort_order: 50, is_active: true, data_source: { limit: 12 } },
   { id: 'fallback-rails', section_key: 'fallback-rails', section_type: 'category_rails', title: 'تسوق من كل قسم', sort_order: 60, is_active: true },
 ];
+
+/** Sections the app adds by itself, and the section each one follows (the first of the list that is on the page). */
+const BUILT_IN: Array<{ type: HomeSectionType; after: HomeSectionType[] }> = [
+  { type: 'last_order', after: ['hero_banners'] },
+  { type: 'offers', after: ['buy_again', 'categories', 'last_order', 'hero_banners'] },
+  { type: 'recipes', after: ['best_sellers', 'offers'] },
+];
+
+/**
+ * Adds the app's own sections (last order, offers, recipes) to the page the
+ * store arranged, without moving anything the store placed. A type the server
+ * already sends is left where the store put it.
+ */
+export function withBuiltInSections(sections: HomeSectionConfig[]): HomeSectionConfig[] {
+  const page = [...sections];
+  for (const { type, after } of BUILT_IN) {
+    if (page.some(section => section.section_type === type)) continue;
+    const anchor = after.find(candidate => page.some(section => section.section_type === candidate));
+    const index = anchor ? page.map(section => section.section_type).lastIndexOf(anchor) + 1 : 0;
+    // The "fallback-" prefix keeps them out of the store's section analytics (they have no row there).
+    page.splice(index, 0, { id: `fallback-${type}`, section_key: `built-in-${type}`, section_type: type, sort_order: page[index - 1]?.sort_order ?? 0, is_active: true });
+  }
+  return page;
+}
 
 export const getPublicHomePage = async (
   branchId?: string | null,

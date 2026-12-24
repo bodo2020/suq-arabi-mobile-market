@@ -4,6 +4,16 @@ import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { visualizer } from "rollup-plugin-visualizer";
 
+/**
+ * index.html carries Lovable's editor script, which Lovable's preview needs. Customers do not: without this it ran in
+ * the published site and inside the Android app on every launch, from a server that is not ours.
+ */
+const dropEditorScript = {
+  name: "drop-editor-script",
+  apply: "build" as const,
+  transformIndexHtml: (html: string) => html.replace(/\s*<!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG[^>]*-->\s*<script[^>]*gptengineer\.js[^>]*><\/script>/, ""),
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
@@ -12,6 +22,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    dropEditorScript,
     mode === 'development' &&
     componentTagger(),
     // `ANALYZE=1 npm run build` writes dist/stats.html: what makes each file big.

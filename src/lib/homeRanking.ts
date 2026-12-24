@@ -5,7 +5,7 @@ import type { Product } from '@/lib/supabase';
  * and a different mix every time the app is opened.
  *
  * Each product gets a score: how much it sold this month, a boost for offers
- * and clean photos, plus a random share that changes per app open (so the
+ * and clean photos (products without a photo go last), plus a random share that changes per app open (so the
  * rail rotates but best sellers still come up more often). Then a variety
  * pass keeps one family (e.g. five Doritos flavours) or one subsection from
  * filling the rail.
@@ -23,6 +23,8 @@ function jitter(seed: number, id: string): number {
   h = Math.imul(h ^ (h >>> 16), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+
+const hasPhoto = (product: Product) => Array.isArray(product.image_urls) && product.image_urls.some(Boolean);
 
 const hasCleanPhoto = (product: Product) =>
   Array.isArray(product.image_urls) && product.image_urls.some(url => typeof url === 'string' && url.includes('/cropped/'));
@@ -64,6 +66,8 @@ export function pickForRail(products: Product[], options: PickOptions = {}): Pro
       score: Math.log1p(sold?.get(product.id) || 0) * 1.6
         + (product.is_offer ? 1.2 : 0)
         + (hasCleanPhoto(product) ? 0.5 : 0)
+        // No photo: only when there is nothing else to fill the rail with.
+        - (hasPhoto(product) ? 0 : 100)
         + jitter(seed, product.id) * rotation,
     }))
     .sort((a, b) => b.score - a.score);

@@ -22,6 +22,9 @@ interface BannersContainerProps {
 
 const INTERVAL = 5000;
 
+/** Titles are optional in the admin panel and some are only punctuation. */
+const bannerTitle = (banner: BannerItem) => (/[\p{L}\p{N}]/u.test(banner.title || '') ? banner.title.trim() : '');
+
 /** Banner photo, from the copy saved on the phone when there is one. */
 const BannerImage: React.FC<{ src: string; alt: string; eager: boolean }> = ({ src, alt, eager }) => {
   const display = useDiskCachedImage(src || '/placeholder.svg');
@@ -127,7 +130,8 @@ const BannersContainer: React.FC<BannersContainerProps> = ({ banners }) => {
   const open = (banner: BannerItem) => {
     const hasTarget = Boolean(banner.products?.length || banner.company_id || banner.main_category_id || banner.category_id);
     if (hasTarget) { navigate(`/banner-products/${banner.id}`); return; }
-    if (!banner.link) return;
+    // A banner nobody linked still looks like a button; it opens the offers instead of doing nothing.
+    if (!banner.link?.trim()) { navigate('/offers'); return; }
     if (/^https?:\/\//i.test(banner.link)) window.location.assign(banner.link);
     else navigate(banner.link);
   };
@@ -154,12 +158,12 @@ const BannersContainer: React.FC<BannersContainerProps> = ({ banners }) => {
             type="button"
             className={`hero-banner__slide ${index === current ? 'is-active' : ''}`}
             onClick={() => open(banner)}
-            aria-label={banner.title || 'فتح العرض'}
+            aria-label={bannerTitle(banner) || 'فتح العروض'}
           >
             <BannerImage
               key={index === current ? `${banner.id}-on` : banner.id}
               src={banner.image_url}
-              alt={banner.title || 'عرض من سوبر ماركو'}
+              alt={bannerTitle(banner) || 'عرض من سوبر ماركو'}
               eager={index === 0}
             />
           </button>

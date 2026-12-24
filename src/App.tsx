@@ -1,6 +1,7 @@
 import ProfileCompletionGate from './components/ProfileCompletionGate';
 import AuthGate from './components/AuthGate';
 import AddressGuard from './components/AddressGuard';
+import AppErrorBoundary, { PageErrorBoundary } from './components/AppErrorBoundary';
 import CheckoutAttemptRecovery from './components/CheckoutAttemptRecovery';
 import NotificationHub from './features/notifications/NotificationHub';
 import NativeStatusBarSync from './components/NativeStatusBarSync';
@@ -144,6 +145,7 @@ function CustomerRoutes() {
 
 function App() {
   return (
+    <AppErrorBoundary>
     <HelmetProvider>
       <AppThemeProvider>
       <UserProvider>
@@ -166,7 +168,7 @@ function App() {
               <Suspense fallback={<RouteFallback />}>
                 <AuthGate>
                   <AddressGuard>
-                    <CustomerRoutes />
+                    <PageErrorBoundary><CustomerRoutes /></PageErrorBoundary>
                   </AddressGuard>
                 </AuthGate>
               </Suspense>
@@ -177,6 +179,7 @@ function App() {
       </UserProvider>
       </AppThemeProvider>
     </HelmetProvider>
+    </AppErrorBoundary>
   );
 }
 

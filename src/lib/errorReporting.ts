@@ -27,3 +27,11 @@ export function startErrorReporting(app: 'customer' | 'store') {
     });
   }).catch(() => { /* reporting is optional */ });
 }
+
+/** Send one caught error (e.g. a page that failed to draw); does nothing while reporting is off. */
+export function reportError(error: unknown, context?: Record<string, string>) {
+  if (!import.meta.env.VITE_SENTRY_DSN || !import.meta.env.PROD) return;
+  void import('@sentry/react').then(Sentry => {
+    Sentry.captureException(error, context ? { extra: context } : undefined);
+  }).catch(() => { /* reporting is optional */ });
+}

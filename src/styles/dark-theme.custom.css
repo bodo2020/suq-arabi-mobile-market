@@ -23,6 +23,10 @@
   .dark .cart-image {
     background: #eef2ef;
   }
+  /* The image box inside is a white utility (turned dark): it would show as black bars beside narrow photos. */
+  .dark .photo-surface > .bg-white {
+    background: transparent;
+  }
   /* Cut-out photos that blend into their container: no multiply on dark containers. */
   .dark .smart-product-cutout,
   .dark .ala-mazagak-group-card img,

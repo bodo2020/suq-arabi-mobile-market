@@ -26,6 +26,8 @@ const PUBLIC_ROOTS = [
   'customer-continuous-category',
   'delivery-branch-id',
   'home-catalog-products',
+  'home-best-sellers',
+  'ala-mazagak-groups-v1',
   'offers-catalog',
   'productCollections',
   'active-products',
@@ -53,6 +55,10 @@ const PERSONAL_ROOTS = [
   'customer-loyalty-card',
   'loyalty-vouchers',
   'home-recommendations',
+  'home-buy-again',
+  'home-last-purchases',
+  // Best sellers and usual products that are not in the shared catalog.
+  'home-rail-products',
 ] as const;
 
 const PUBLIC = new Set<string>(PUBLIC_ROOTS);
