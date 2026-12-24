@@ -77,7 +77,6 @@ export default function CartEmptyState() {
           شوف العروض
         </Link>
       </nav>
-      <p className="cart-empty-state__note">اختار براحتك، مش لازم تسجّل دخول عشان تضيف للشنطة.</p>
     </section>
   );
 }

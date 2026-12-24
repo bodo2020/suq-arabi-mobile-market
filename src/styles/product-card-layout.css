@@ -23,7 +23,8 @@
     gap: 0.5rem !important;
   }
 
-  /* Horizontal product rails use the same visual width as one grid column. */
+  /* Horizontal product rails: three whole cards and the edge of the fourth, so
+     every + button in view can be tapped and it is clear the row goes on. */
   .flex:has(> [data-product-card="v3-compact"]),
   .flex:has(> * > [data-product-card="v3-compact"]),
   .flex:has(> [data-product-card-skeleton="compact"]),
@@ -35,10 +36,10 @@
   .flex:has(> [data-product-card-skeleton="compact"]) > [data-product-card-skeleton="compact"],
   .flex:has(> * > [data-product-card="v3-compact"]) > *:has(> [data-product-card="v3-compact"]),
   .flex:has(> * > [data-product-card-skeleton="compact"]) > *:has(> [data-product-card-skeleton="compact"]) {
-    width: min(124px, calc((100vw - 3rem) / 3)) !important;
-    min-width: min(124px, calc((100vw - 3rem) / 3)) !important;
-    max-width: min(124px, calc((100vw - 3rem) / 3)) !important;
-    flex: 0 0 min(124px, calc((100vw - 3rem) / 3)) !important;
+    width: clamp(100px, calc((100vw - 78px) / 3), 124px) !important;
+    min-width: clamp(100px, calc((100vw - 78px) / 3), 124px) !important;
+    max-width: clamp(100px, calc((100vw - 78px) / 3), 124px) !important;
+    flex: 0 0 clamp(100px, calc((100vw - 78px) / 3), 124px) !important;
     margin-inline: 0 !important;
   }
 }

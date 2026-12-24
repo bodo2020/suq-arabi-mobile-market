@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { getBranchCatalog, getCurrentDeliveryBranchId, type MainCategory, type Product } from '@/lib/supabase';
 
+/** The server sends at most this many products (the newest), so a full list may be missing older ones. */
+export const CATALOG_IS_CUT_AT = 1000;
+
 /**
- * The whole branch catalog in one request (the server keeps a shared 3-minute
- * copy). Home rails and the categories page read the same cached list, so
+ * The newest 1000 products of the branch in one request (the server keeps a
+ * shared 3-minute copy). For a list of ids use useBranchProducts, and for
+ * offers useBranchOffers: both also find the older products. Home rails and the categories page read the same cached list, so
  * opening one after the other costs nothing.
  */
 export function useBranchCatalog(enabled = true) {

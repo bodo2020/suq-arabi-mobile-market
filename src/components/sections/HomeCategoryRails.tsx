@@ -1,13 +1,11 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import ProductCard from '@/components/ui/ProductCard';
-import ProductCardSkeleton from '@/components/ui/ProductCardSkeleton';
 import HomeSectionHeader, { HOME_SECTION_CARD } from '@/components/sections/HomeSectionHeader';
+import ProductRail, { ProductRailSkeleton } from '@/components/sections/ProductRail';
 import { categoryArt } from '@/lib/categoryStyle';
 import { getSubcategories, type MainCategory, type Product } from '@/lib/supabase';
 import { inStock } from '@/hooks/useBranchCatalog';
 import { pickForRail } from '@/lib/homeRanking';
-import { getRegularVariants } from '@/utils/productUtils';
 
 type Subcategory = { id: string; name: string; category_id: string };
 
@@ -25,8 +23,12 @@ type Group = {
 const GROUP_LIMIT = 10;
 /** Groups shown per app open; the rest rotate in on later opens (all are in the sections grid). */
 const GROUPS_PER_OPEN = 8;
-/** A group needs at least this many orderable products. */
+/** A group needs at least this many orderable products with a photo (a row of placeholders sells nothing). */
 const MIN_GROUP_PRODUCTS = 4;
+/** After leaving out what is already higher on the page, fewer cards than this are not a row. */
+const MIN_SHOWN = 3;
+
+const withPhoto = (products: Product[]) => products.filter(product => product.image_urls?.some(Boolean)).length;
 
 const OPEN_SEED = Math.random();
 
@@ -49,18 +51,14 @@ function NearScreen({ minHeight, children }: { minHeight: number; children: Reac
 
 function GroupRail({ group, sold, exclude }: { group: Group; sold?: Map<string, number>; exclude?: Set<string> }) {
   const shown = React.useMemo(
-    () => getRegularVariants(pickForRail(group.products, { limit: GROUP_LIMIT, sold, exclude })),
+    () => pickForRail(group.products, { limit: GROUP_LIMIT, sold, exclude }),
     [group.products, sold, exclude],
   );
-  if (!shown.length) return null;
+  if (shown.length < MIN_SHOWN) return null;
   return (
     <section className={HOME_SECTION_CARD}>
       <HomeSectionHeader title={group.title} subtitle={group.subtitle} icon={group.icon} href={group.href} />
-      <div className="hide-scrollbar flex gap-3 overflow-x-auto pb-2" dir="rtl">
-        {shown.map(product => (
-          <div key={product.variantKey} className="w-[112px] shrink-0 sm:w-[148px]"><ProductCard product={product} /></div>
-        ))}
-      </div>
+      <ProductRail products={shown} />
     </section>
   );
 }
@@ -117,7 +115,7 @@ export default function HomeCategoryRails({ categories, catalog, sold, exclude, 
     for (const sub of subcategoriesQuery.data || []) {
       const products = bySub.get(sub.id) || [];
       const category = categoryById.get(sub.category_id);
-      if (!category || products.length < MIN_GROUP_PRODUCTS) continue;
+      if (!category || withPhoto(products) < MIN_GROUP_PRODUCTS) continue;
       candidates.push({
         key: sub.id,
         categoryId: category.id,
@@ -131,7 +129,7 @@ export default function HomeCategoryRails({ categories, catalog, sold, exclude, 
     }
     for (const [categoryId, products] of byCategoryNoSub) {
       const category = categoryById.get(categoryId);
-      if (!category || products.length < MIN_GROUP_PRODUCTS) continue;
+      if (!category || withPhoto(products) < MIN_GROUP_PRODUCTS) continue;
       candidates.push({
         key: `cat:${categoryId}`,
         categoryId,
@@ -161,7 +159,7 @@ export default function HomeCategoryRails({ categories, catalog, sold, exclude, 
     return (
       <section className={HOME_SECTION_CARD}>
         <div className="mb-4 h-7 w-40 rounded-full bg-[#eef3f0]" />
-        <div className="grid grid-cols-3 gap-2">{Array.from({ length: 3 }).map((_, i) => <ProductCardSkeleton key={i} />)}</div>
+        <ProductRailSkeleton />
       </section>
     );
   }

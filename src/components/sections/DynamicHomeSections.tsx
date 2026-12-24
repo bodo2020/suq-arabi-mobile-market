@@ -2,17 +2,23 @@ import React from 'react';
 import CategoryTile from '@/components/categories/CategoryTile';
 import { categoryArt, categoryStyle } from '@/lib/categoryStyle';
 import { useQuery } from '@tanstack/react-query';
-import { Sparkles } from 'lucide-react';
+import { ChevronDown, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import BannersContainer from '@/components/ui/BannersContainer';
 import BannerSkeleton from '@/components/ui/BannerSkeleton';
 import CategorySkeleton from '@/components/ui/CategorySkeleton';
-import ProductCardSkeleton from '@/components/ui/ProductCardSkeleton';
-import ProductCard from '@/components/ui/ProductCard';
 import { Button } from '@/components/ui/button';
+import LastOrderCard from '@/components/orders/LastOrderCard';
+import HomeOffersRail from '@/components/sections/HomeOffersRail';
+import HomeRecipesRail from '@/components/sections/HomeRecipesRail';
+import ProductRail, { ProductRailSkeleton } from '@/components/sections/ProductRail';
 import ProductCollectionsSection from '@/components/sections/ProductCollectionsSection';
 import HomeCategoryRails from '@/components/sections/HomeCategoryRails';
-import { inStock, inStockCounts, orderCategoriesForHome, useBranchCatalog } from '@/hooks/useBranchCatalog';
+import { inStock, orderCategoriesForHome, useBranchCatalog } from '@/hooks/useBranchCatalog';
+import { useBranchOffers } from '@/hooks/useBranchOffers';
+import { useBranchProducts } from '@/hooks/useBranchProducts';
+import { useSectionStock } from '@/hooks/useSectionStock';
+import { buildCategoryCovers } from '@/lib/categoryCovers';
 import { pickForRail } from '@/lib/homeRanking';
 import HomeSectionHeader, { HOME_SECTION_CARD } from '@/components/sections/HomeSectionHeader';
 import {
@@ -24,11 +30,17 @@ import {
   getPublicHomePage,
   HomeSectionConfig,
   trackHomeEvent,
+  withBuiltInSections,
 } from '@/lib/homePage';
 import { getCategories, getCurrentDeliveryBranchId, MainCategory, Product, supabase } from '@/lib/supabase';
 import { cdnHome } from '@/lib/catalogCdn';
-import { getRegularVariants } from '@/utils/productUtils';
 import { useUser } from '@/contexts/UserContext';
+import './home-sections.css';
+
+/** Section tiles on a phone before "باقي الأقسام" (three rows; the same number is in home-sections.css). */
+const SECTIONS_SHOWN = 9;
+/** Once opened, the grid stays open until the app is closed. */
+let allSectionsOpen = false;
 
 const eventMetadata = (section: HomeSectionConfig) => ({
   section_type: section.section_type,
@@ -121,7 +133,10 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
   const sections = React.useMemo<HomeSectionConfig[]>(() => {
     const configured = homeQuery.data?.sections;
     const available = configured?.length ? configured : defaultHomeSections;
-    return hidePromotions ? available.filter(section => section.section_type === 'hero_banners' ? showBanners : !/(عروض|خصومات|فلاش|offers|flash)/i.test(section.title || '')) : available;
+    const page = hidePromotions
+      ? available.filter(section => section.section_type === 'hero_banners' ? showBanners : section.section_type === 'offers' || !/(عروض|خصومات|فلاش|offers|flash)/i.test(section.title || ''))
+      : available;
+    return withBuiltInSections(page);
   }, [homeQuery.data, hidePromotions, showBanners]);
 
   const needsBanners = sections.some(section => section.section_type === 'hero_banners');
@@ -170,12 +185,7 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
   });
 
   const catalogQuery = useBranchCatalog(needsCatalog);
-  const catalog = catalogQuery.data || [];
   const availableCatalog = React.useMemo(() => (catalogQuery.data || []).filter(inStock), [catalogQuery.data]);
-  const homeCategories = React.useMemo(
-    () => orderCategoriesForHome(categoriesQuery.data || [], catalogQuery.data ? inStockCounts(catalogQuery.data) : null),
-    [categoriesQuery.data, catalogQuery.data],
-  );
 
   // Month's best sellers: their own rail, and the weight that ranks products inside every other rail.
   const bestSellersQuery = useQuery({
@@ -194,20 +204,35 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
   });
 
   const sold = bestSellersQuery.data?.sold;
-  const productById = React.useMemo(() => new Map(availableCatalog.map(product => [product.id, product])), [availableCatalog]);
-  const byIds = React.useCallback((ids: string[] | undefined) => (ids || [])
-    .map(id => productById.get(id))
-    .filter((product): product is Product => Boolean(product)), [productById]);
+  // Both lists are mostly older products, which the shared catalog (newest 1000) does not hold.
+  const buyAgainProducts = useBranchProducts(buyAgainQuery.data, { enabled: needsBuyAgain, cacheRoot: 'home-rail-products' });
+  const bestProducts = useBranchProducts(bestSellersQuery.data?.ids, { enabled: needsCatalog, cacheRoot: 'home-rail-products' });
 
   // The customer's usual products, most bought first, lightly reshuffled each open.
   const buyAgainPicks = React.useMemo(
-    () => pickForRail(byIds(buyAgainQuery.data).slice(0, 24), { limit: 12, rotation: 1, perFamily: 3 }),
-    [byIds, buyAgainQuery.data],
+    () => pickForRail(buyAgainProducts.products.filter(inStock).slice(0, 24), { limit: 12, rotation: 1, perFamily: 3 }),
+    [buyAgainProducts.products],
   );
   // Top sellers that are in stock, rotating among the top 30.
-  const bestPicks = React.useMemo(() => pickForRail(byIds(bestSellersQuery.data?.ids).slice(0, 30), {
+  const bestPicks = React.useMemo(() => pickForRail(bestProducts.products.filter(inStock).slice(0, 30), {
     limit: 12, sold, rotation: 1.2, exclude: new Set(buyAgainPicks.map(product => product.id)),
-  }), [byIds, bestSellersQuery.data, sold, buyAgainPicks]);
+  }), [bestProducts.products, sold, buyAgainPicks]);
+
+  // Everything known about the branch: the newest products plus the older ones that sell or are on offer.
+  const { offers } = useBranchOffers(Boolean(branchQuery.data) && sections.some(section => section.section_type === 'offers'));
+  const catalog = React.useMemo(() => {
+    const byId = new Map((catalogQuery.data || []).map(product => [product.id, product]));
+    for (const product of [...bestProducts.products, ...buyAgainProducts.products, ...offers]) {
+      if (!byId.has(product.id)) byId.set(product.id, product);
+    }
+    return [...byId.values()];
+  }, [catalogQuery.data, bestProducts.products, buyAgainProducts.products, offers]);
+
+  const sectionStock = useSectionStock(categoriesQuery.data, catalogQuery.data && catalog);
+  const homeCategories = React.useMemo(() => orderCategoriesForHome(categoriesQuery.data || [], sectionStock), [categoriesQuery.data, sectionStock]);
+  // Photos for the sections that have no artwork of their own.
+  const covers = React.useMemo(() => buildCategoryCovers(availableCatalog.filter(product => !categoryArt(product.main_category_id))).byCategory, [availableCatalog]);
+  const [sectionsOpen, setSectionsOpen] = React.useState(allSectionsOpen);
   // Lower rails skip what these two already show.
   const shownAbove = React.useMemo(
     () => new Set([...buyAgainPicks, ...bestPicks].map(product => product.id)),
@@ -232,11 +257,7 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
         {smart && <span className="absolute left-0 top-0 flex h-8 w-8 items-center justify-center rounded-xl bg-brand-cream text-[#005931]"><Sparkles size={16} /></span>}
         <HomeSectionHeader title={title} subtitle={subtitle} />
       </div>
-      {loading ? (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 xl:grid-cols-6">{Array.from({ length: 6 }).map((_, i) => <ProductCardSkeleton key={i} />)}</div>
-      ) : products.length ? (
-        <div className="hide-scrollbar flex gap-3 overflow-x-auto pb-3" dir="rtl">{getRegularVariants(products).map(product => <div key={product.variantKey} className="w-[112px] shrink-0 sm:w-[148px]"><ProductCard product={product} /></div>)}</div>
-      ) : null}
+      {loading ? <ProductRailSkeleton /> : products.length ? <ProductRail products={products} /> : null}
     </section>
   );
 
@@ -251,10 +272,15 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
       return <BannersContainer banners={bannersQuery.data} />;
     }
 
+    if (section.section_type === 'last_order') return user?.id ? <LastOrderCard /> : null;
+    if (section.section_type === 'offers') return branchQuery.data ? <HomeOffersRail title={sectionTitle} /> : null;
+    if (section.section_type === 'recipes') return branchQuery.data ? <HomeRecipesRail title={sectionTitle} subtitle={sectionSubtitle} /> : null;
+
     if (section.section_type === 'categories') {
       const categories = homeCategories;
+      const folded = !sectionsOpen && categories.length > SECTIONS_SHOWN;
       return (
-        <section className={HOME_SECTION_CARD}>
+        <section className={`home-cats ${HOME_SECTION_CARD} ${folded ? 'home-cats--folded' : ''}`}>
           <HomeSectionHeader title={sectionTitle || 'تسوق حسب القسم'} subtitle={sectionSubtitle} />
           {categoriesQuery.isLoading ? (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">{Array.from({ length: 6 }).map((_, i) => <CategorySkeleton key={i} />)}</div>
@@ -262,19 +288,31 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
             <div className="rounded-2xl bg-gray-50 p-6 text-center"><p className="mb-3 text-sm text-gray-600">تعذّر تحميل الأقسام</p><Button variant="outline" onClick={() => categoriesQuery.refetch()}>إعادة المحاولة</Button></div>
           ) : (
             // Same cards as the categories page; every section that has something to order.
+            <>
             <div className="cat-grid">
               {categories.map((cat: MainCategory, index: number) => (
                 <CategoryTile
                   key={cat.id}
                   name={cat.name}
                   color={categoryStyle(cat.name, index).color}
-                  images={[]}
+                  images={covers[cat.id] || []}
                   art={categoryArt(cat.id)}
                   fallbackImage={cat.image_url}
                   onClick={() => navigate(`/category/${cat.id}`)}
                 />
               ))}
             </div>
+            {folded && (
+              <button
+                type="button"
+                onClick={() => { allSectionsOpen = true; setSectionsOpen(true); }}
+                className="home-cats__more mt-3 min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#eaf7ef] text-[13px] font-extrabold text-[#005931] ring-1 ring-[#cfe9da] transition-transform active:scale-[0.98]"
+              >
+                باقي الأقسام ({(categories.length - SECTIONS_SHOWN).toLocaleString('ar-EG')})
+                <ChevronDown size={17} strokeWidth={2.4} />
+              </button>
+            )}
+            </>
           )}
         </section>
       );
@@ -288,7 +326,7 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
 
     if (section.section_type === 'best_sellers') {
       if (!branchQuery.data) return null;
-      const loading = catalogQuery.isLoading || bestSellersQuery.isLoading;
+      const loading = bestSellersQuery.isLoading || bestProducts.loading;
       if (!loading && !bestPicks.length) return null;
       const windowDays = bestSellersQuery.data?.windowDays || 7;
       const subtitle = windowDays <= 7 ? 'أكتر حاجات اتباعت الأسبوع ده' : windowDays <= 31 ? 'أكتر حاجات اتباعت الشهر ده' : 'أكتر حاجات بيطلبها عملاءنا';
@@ -305,7 +343,7 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
     if (section.section_type === 'smart_recommendations') {
       if (!branchQuery.data) return null;
       const limit = Math.max(3, Math.min(24, Number(source.limit || 12)));
-      const productMap = new Map(availableCatalog.map(product => [product.id, product]));
+      const productMap = new Map(catalog.filter(inStock).map(product => [product.id, product]));
       const recommended = (recommendationQuery.data || []).map(id => productMap.get(id)).filter((product): product is Product => Boolean(product)).slice(0, limit);
       const fallback = recommended.length ? recommended : availableCatalog.slice(0, limit);
       return renderProductRail(
@@ -330,7 +368,7 @@ const DynamicHomeSections = ({ hidePromotions = false, showBanners = false }: { 
 
     if (section.section_type === 'category_rails') {
       if (!branchQuery.data) return null;
-      return <HomeCategoryRails categories={homeCategories} catalog={catalog} sold={sold} exclude={shownAbove} loading={catalogQuery.isLoading || categoriesQuery.isLoading} />;
+      return <HomeCategoryRails categories={homeCategories} catalog={catalog} sold={sold} exclude={shownAbove} loading={catalogQuery.isLoading || categoriesQuery.isLoading || bestSellersQuery.isLoading || bestProducts.loading} />;
     }
 
     if (section.section_type === 'product_collection') {

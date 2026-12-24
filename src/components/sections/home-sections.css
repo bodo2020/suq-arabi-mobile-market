@@ -1,0 +1,57 @@
+/* Home page sections: recipe cards and the "rest of the sections" button. */
+
+.recipe-tile {
+  position: relative;
+  flex: 0 0 156px;
+  display: flex;
+  flex-direction: column;
+  height: 172px;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 12px 12px 0;
+  text-align: right;
+  background: linear-gradient(180deg, #fff8e4 0%, #ffecb8 100%);
+  box-shadow: inset 0 0 0 1px rgba(207, 151, 0, .14);
+  transition: transform .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.recipe-tile:nth-child(even) {
+  background: linear-gradient(180deg, #f3faf6 0%, #dcf0e4 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 89, 49, .08);
+}
+.recipe-tile:active { transform: scale(.97); }
+.recipe-tile__text { position: relative; z-index: 2; display: block; }
+.recipe-tile__text strong { display: block; color: #005931; font-size: 15px; font-weight: 900; line-height: 1.35; }
+.recipe-tile__text small { display: block; margin-top: 1px; color: #5a6b61; font-size: 11.5px; font-weight: 600; line-height: 1.45; }
+.recipe-tile__art { position: absolute; right: 0; bottom: 0; left: 0; height: 104px; pointer-events: none; }
+.recipe-tile__art img { position: absolute; object-fit: contain; user-select: none; }
+.recipe-tile__main { right: 2px; bottom: 2px; width: 98px; height: 98px; }
+.recipe-tile__side { left: 2px; bottom: 4px; width: 66px; height: 66px; }
+
+@media (min-width: 640px) { .recipe-tile { flex-basis: 190px; } }
+
+.dark .recipe-tile { background: linear-gradient(180deg, #2a2617 0%, #211d10 100%); box-shadow: inset 0 0 0 1px rgba(255, 193, 32, .14); }
+.dark .recipe-tile:nth-child(even) { background: linear-gradient(180deg, #1a2a21 0%, #14221a 100%); box-shadow: inset 0 0 0 1px rgba(111, 211, 158, .10); }
+.dark .recipe-tile__text strong { color: #f3e2b0; }
+.dark .recipe-tile:nth-child(even) .recipe-tile__text strong { color: #cfeedd; }
+.dark .recipe-tile__text small { color: #a9b8b0; }
+
+/* Phones: the first three rows of sections, and a button that opens the rest
+   in place. Wider screens fit every section, so nothing is folded there. */
+.home-cats__more { display: none; }
+@media (max-width: 639px) {
+  .home-cats--folded .cat-grid > :nth-child(n + 10) { display: none; }
+  .home-cats--folded .home-cats__more { display: flex; }
+}
+
+/* Tablets and wider: smaller tiles than the sections page, so products start sooner. */
+@media (min-width: 640px) {
+  .home-cats .cat-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .home-cats .cat-tile__name { font-size: 12.5px; }
+}
+@media (min-width: 768px) { .home-cats .cat-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .home-cats .cat-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+
+/* An order card or the season row above the banner: the page's own tint runs
+   behind them, so the banner does not start a second band of colour. */
+.home-hero-content > :is(.home-orders:not(:empty), .season-rail) ~ div .hero-banner { background: none; }

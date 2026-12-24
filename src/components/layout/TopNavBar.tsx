@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Grid, Heart, Home, Package } from 'lucide-react';
+import { inertWhen } from '@/lib/inert';
 import './home-header-motion.css';
 import './header/app-header.css';
 import BrandBagIcon from '@/components/brand/BrandBagIcon';
@@ -224,7 +225,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
       }`}
     >
       {isHero && (
-        <div aria-hidden={collapsibleHome && homeCollapsed} inert={collapsibleHome && homeCollapsed} className={`mx-auto max-w-7xl px-3 pb-3 pt-3 sm:px-5 md:hidden ${collapsibleHome ? 'home-header-expanded' : ''}`}>
+        <div aria-hidden={collapsibleHome && homeCollapsed} {...inertWhen(collapsibleHome && homeCollapsed)} className={`mx-auto max-w-7xl px-3 pb-3 pt-3 sm:px-5 md:hidden ${collapsibleHome ? 'home-header-expanded' : ''}`}>
           <div className="flex min-h-[66px] items-start justify-between gap-2">
             <div className={`flex min-w-0 items-center gap-1 pt-2 ${collapsibleHome ? 'home-hero-brand' : ''}`}>
               {needsBack && (
@@ -249,7 +250,7 @@ const TopNavBar: React.FC<TopNavBarProps> = ({
       )}
 
       {collapsibleHome && (
-        <div aria-hidden={!homeCollapsed} inert={!homeCollapsed} className="home-header-compact mx-auto max-w-7xl px-3 py-2 sm:px-5 md:hidden">
+        <div aria-hidden={!homeCollapsed} {...inertWhen(!homeCollapsed)} className="home-header-compact mx-auto max-w-7xl px-3 py-2 sm:px-5 md:hidden">
           <div className="flex h-[52px] min-w-0 items-center gap-1.5 rounded-full border border-[#b8d8c8] bg-white px-1.5 shadow-[0_4px_14px_rgba(0,89,49,.08)]">
             {needsBack && (
               <button

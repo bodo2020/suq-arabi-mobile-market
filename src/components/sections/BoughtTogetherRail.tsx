@@ -1,9 +1,10 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import ProductCard from '@/components/ui/ProductCard';
 import HomeSectionHeader, { HOME_SECTION_CARD } from '@/components/sections/HomeSectionHeader';
+import ProductRail from '@/components/sections/ProductRail';
 import { supabase } from '@/lib/supabase';
-import { inStock, useBranchCatalog } from '@/hooks/useBranchCatalog';
+import { inStock } from '@/hooks/useBranchCatalog';
+import { useBranchProducts } from '@/hooks/useBranchProducts';
 
 type Props = {
   /** The product being viewed, or everything in the bag. */
@@ -22,11 +23,10 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
 /**
  * "بيتشروا مع بعض": products other customers put in the same basket (from
  * real cashier invoices and online orders, rebuilt every night). Prices and
- * stock come from the branch catalog; nothing shows when there is nothing to say.
+ * stock are the branch's own; nothing shows when there is nothing to say.
  */
 export default function BoughtTogetherRail({ productIds, title, subtitle, limit = 10, className = 'mt-5' }: Props) {
   const ids = React.useMemo(() => [...new Set(productIds)].sort().slice(0, 40), [productIds]);
-  const catalog = useBranchCatalog(ids.length > 0);
   const together = useQuery({
     queryKey: ['bought-together', ids],
     enabled: ids.length > 0,
@@ -38,14 +38,12 @@ export default function BoughtTogetherRail({ productIds, title, subtitle, limit 
     },
   });
 
+  // Only these products are asked for; the whole catalog is not loaded for ten cards.
+  const { products } = useBranchProducts(together.data, { loadCatalog: false });
   const picks = React.useMemo(() => {
-    const byId = new Map((catalog.data || []).map(product => [product.id, product]));
     const given = new Set(ids);
-    return (together.data || [])
-      .map(id => byId.get(id))
-      .filter((product): product is NonNullable<typeof product> => Boolean(product) && !given.has(product!.id) && inStock(product!))
-      .slice(0, limit);
-  }, [catalog.data, together.data, ids, limit]);
+    return products.filter(product => !given.has(product.id) && inStock(product)).slice(0, limit);
+  }, [products, ids, limit]);
 
   // Two products are not a rail.
   if (picks.length < 3) return null;
@@ -53,11 +51,7 @@ export default function BoughtTogetherRail({ productIds, title, subtitle, limit 
   return (
     <section className={`${className} ${HOME_SECTION_CARD}`} aria-label={title}>
       <HomeSectionHeader title={title} subtitle={subtitle} />
-      <div className="hide-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 pb-2" dir="rtl">
-        {picks.map(product => (
-          <div key={product.id} className="w-[124px] shrink-0"><ProductCard product={product} /></div>
-        ))}
-      </div>
+      <ProductRail products={picks} />
     </section>
   );
 }

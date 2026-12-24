@@ -131,12 +131,8 @@
 
           const startObserving = function() {
             if (document.body) {
-              observer.observe(document.body, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['class', 'style', 'id']
-              });
+              // Added straight to <body>; watching every change in the page costs work on each animation.
+              observer.observe(document.body, { childList: true });
             } else {
               setTimeout(startObserving, 10);
             }

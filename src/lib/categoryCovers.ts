@@ -11,14 +11,12 @@ export type CategoryCovers = {
   byCategory: Record<string, string[]>;
   /** main_category_id -> number of products available in the branch */
   counts: Record<string, number>;
-  /** up to 3 images of products on offer, for the offers banner */
-  offers: string[];
 };
 
 const firstImage = (product: Product) => (Array.isArray(product.image_urls) ? product.image_urls.find(Boolean) : null) || null;
 const isCropped = (url: string) => url.includes('/cropped/');
 
-function pickImages(products: Product[], max = 3): string[] {
+export function pickImages(products: Product[], max = 3): string[] {
   const picked: string[] = [];
   const seenNames = new Set<string>();
   // Cropped photos first, then the rest; skip near-duplicates (same product name start).
@@ -51,5 +49,5 @@ export function buildCategoryCovers(products: Product[]): CategoryCovers {
     counts[id] = list.length;
     byCategory[id] = pickImages(list);
   }
-  return { byCategory, counts, offers: pickImages(products.filter(product => product.is_offer)) };
+  return { byCategory, counts };
 }

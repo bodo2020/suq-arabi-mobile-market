@@ -185,6 +185,7 @@ export default function NotificationHub() {
           invalidateNotifications();
           // Order notifications usually mean the order changed: refresh the order screens too.
           void client.invalidateQueries({ queryKey: ['purchase-history', userId] });
+          void client.invalidateQueries({ queryKey: ['home-last-purchases', userId] });
           void client.invalidateQueries({ queryKey: ['orders', userId] });
           void client.invalidateQueries({ queryKey: notificationKeys.deliveredOrder(userId) });
 

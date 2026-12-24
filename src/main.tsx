@@ -104,15 +104,9 @@ function startApp() {
     hideLovableBadge();
   });
 
-  // Start observing the document with the configured parameters
-  if (document.body) {
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['class', 'style', 'id']
-    });
-  }
+  // The badge is added straight to <body>. Watching the whole page here ran five
+  // document-wide searches on every class or style change (each swipe and animation).
+  if (document.body) observer.observe(document.body, { childList: true });
 
   const root = document.getElementById("root");
   if (root) {

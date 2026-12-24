@@ -1,11 +1,9 @@
 
 import React, { memo } from 'react';
 import { Product } from '@/lib/supabase';
-import ProductCard from '@/components/ui/ProductCard';
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { getRegularVariants } from '@/utils/productUtils';
 import { pickForRail } from '@/lib/homeRanking';
 import HomeSectionHeader, { HOME_SECTION_CARD } from './HomeSectionHeader';
+import ProductRail from './ProductRail';
 
 interface CollectionData {
   id: string;
@@ -51,21 +49,7 @@ const CollectionsList = memo(({ collections, products }: CollectionsListProps) =
         return (
           <div key={collection.id} className={`mb-7 ${HOME_SECTION_CARD}`}>
             <HomeSectionHeader title={collection.title} subtitle={collection.description} />
-            
-            <ScrollArea className="w-full whitespace-nowrap rounded-2xl" dir="rtl">
-              <div className="flex gap-3 pb-3">
-                {getRegularVariants(collectionProducts).map(product => (
-                  <div key={product.variantKey} className="w-[112px] flex-shrink-0 sm:w-[148px]">
-                    <ProductCard 
-                      product={product}
-                      hideIfUnavailable={false}
-                      showBulkQuantity={false}
-                    />
-                  </div>
-                ))}
-              </div>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+            <ProductRail products={collectionProducts} />
           </div>
         );
       })}

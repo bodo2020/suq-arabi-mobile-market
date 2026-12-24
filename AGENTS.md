@@ -2,6 +2,7 @@
 
 ## Rules
 - The `customer-smart-ideas` edge function calls Google Gemini directly with the vault key `GEMINI_API_KEY`; retired model names (e.g. `gemini-2.5-*`) return 404 that surfaces to customers as a 503 `ai_temporarily_unavailable`. Keep the model on a currently available generation (as of 2026-10-30: `gemini-3.5-flash-lite`) and log provider status/body on failure.
+- The shared branch catalog (`useBranchCatalog`, `getBranchCatalog()` without filters) holds only the newest 1000 products, out of 6,000+. Never look up ids, offers or "is this section empty" in it alone: use `useBranchProducts(ids)`, `useBranchOffers()` and `useSectionStock()`, which also find the older products.
 
 ## Google Play release (Android customer app «سوبر ماركو»)
 - Package `com.elmadawy.market.customer` (never change it). Capacitor 8, target SDK 36, edge-to-edge (see `src/components/NativeStatusBarSync.tsx`, `--safe-area-*` in `src/index.css`).
