@@ -6,6 +6,7 @@ import { Check, Home, PackageSearch, Copy, CheckCheck, ShieldCheck, Store } from
 import { useQuery } from '@tanstack/react-query';
 import MainLayout from '@/components/layout/MainLayout';
 import { useToast } from '@/hooks/use-toast';
+import WalletPaymentCard from '@/components/orders/WalletPaymentCard';
 import OrderEtaPanel from '@/components/orders/OrderEtaPanel';
 import OrderCelebration from '@/components/orders/OrderCelebration';
 import BrandMark from '@/components/brand/BrandMark';
@@ -144,6 +145,8 @@ const OrderSuccess = () => {
                 </div>
               </section>
             )}
+
+            {orderId && !combined && <WalletPaymentCard orderId={orderId} />}
 
             <OrderEtaPanel eta={orderEta} detailed />
 

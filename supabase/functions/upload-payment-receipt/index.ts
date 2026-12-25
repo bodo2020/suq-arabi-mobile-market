@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -41,17 +43,26 @@ Deno.serve(async (req: Request) => {
   const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (uploadError) return json({ error: "upload_failed" }, 502);
 
-  const { error: insertError } = await admin.from("payment_receipts").insert({
+  const { data: receipt, error: insertError } = await admin.from("payment_receipts").insert({
     request_id: requestId,
     user_id: userId,
     storage_path: path,
     mime_type: file.type,
     size_bytes: file.size,
-  });
+  }).select("id").single();
   if (insertError) {
     await admin.storage.from(BUCKET).remove([path]);
     return json({ error: "save_failed" }, 500);
   }
+
+  // The payment gateway reads the transfer number from the photo in the background. If this call is lost,
+  // the photo is picked up on the gateway phone's next contact, so the customer never waits for it.
+  EdgeRuntime.waitUntil(fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/android-payment-gateway`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+    body: JSON.stringify({ action: "read_receipt", receipt_id: receipt.id }),
+  }).then(res => { if (!res.ok) console.error("receipt_read_request_failed", res.status); })
+    .catch(() => console.error("receipt_read_request_failed")));
 
   return json({ storage_path: path });
 });
