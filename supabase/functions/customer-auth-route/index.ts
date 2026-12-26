@@ -40,6 +40,18 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // Asked before sign-in, so it is limited by connection. Phones on one mobile network can share a connection, hence the room.
+  const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "").trim();
+  for (const [scope, seconds, limit] of ip ? [["minute", 60, 30], ["day", 86400, 400]] as const : []) {
+    const { data: rate } = await admin.rpc("consume_edge_rate_limit_v1", {
+      p_endpoint: `customer-auth-route:${scope}`,
+      p_key_hash: ip,
+      p_window_seconds: seconds,
+      p_limit: limit,
+    });
+    if (rate?.allowed !== true) return json({ error: "too_many_requests" }, 429);
+  }
+
   const { data, error } = await admin
     .from("customers")
     .select("id")

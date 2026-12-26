@@ -210,6 +210,28 @@ function uniqueStrings(value: unknown) {
   return [...new Set(value.filter(item => typeof item === "string" && item.length > 0))];
 }
 
+/**
+ * Every lookup asks an outside maps service. One customer (or one connection, before sign-in) gets 30 a minute and 300 a day;
+ * past that the straight line is used, so an order still goes through.
+ */
+async function mapLookupAllowed(request: Request) {
+  const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  const { data } = token.split(".").length === 3 ? await admin.auth.getUser(token) : { data: null };
+  const ip = (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for")?.split(",")[0] || "").trim();
+  const key = data?.user?.id ?? ip;
+  if (!key) return true;
+  for (const [scope, seconds, limit] of [["minute", 60, 30], ["day", 86400, 300]] as const) {
+    const { data: rate, error } = await admin.rpc("consume_edge_rate_limit_v1", {
+      p_endpoint: `map-lookup:${scope}`,
+      p_key_hash: key,
+      p_window_seconds: seconds,
+      p_limit: limit,
+    });
+    if (error || rate?.allowed !== true) return false;
+  }
+  return true;
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: cors });
@@ -344,9 +366,10 @@ Deno.serve(async (request: Request) => {
     const candidatePaths = orders.map(order => [hubPoint, ...order, customerPoint]);
     const allPaths = [baselinePath, ...candidatePaths];
 
-    let routeResults = await routesForProvider("google", allPaths);
+    const lookupAllowed = await mapLookupAllowed(request);
+    let routeResults = lookupAllowed ? await routesForProvider("google", allPaths) : null;
     let provider: RouteResult["provider"] = "google";
-    if (!routeResults) {
+    if (!routeResults && lookupAllowed) {
       routeResults = await routesForProvider("osrm", allPaths);
       provider = "osrm";
     }
