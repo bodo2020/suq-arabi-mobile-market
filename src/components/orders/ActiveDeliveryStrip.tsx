@@ -4,7 +4,7 @@ import { useActiveDeliveries } from '@/lib/activeDeliveries';
 
 /**
  * Home strip while an order is on its way (left the store, not delivered):
- * the confirmation code right there, so the customer doesn't hunt for it.
+ * with the confirmation code right there when the order has one.
  */
 export default function ActiveDeliveryStrip() {
   const navigate = useNavigate();
@@ -26,9 +26,11 @@ export default function ActiveDeliveryStrip() {
           </span>
           <span className="min-w-0 flex-1">
             <strong className="block text-[15px] font-black leading-6">طلبك في الطريق ليك</strong>
-            <small className="block truncate text-[11.5px] font-semibold text-white/80">
-              {delivery.driver_name ? `مع ${delivery.driver_name} · ` : ''}قول رقم التأكيد للمندوب
-            </small>
+            {(delivery.driver_name || delivery.pin) && (
+              <small className="block truncate text-[11.5px] font-semibold text-white/80">
+                {[delivery.driver_name && `مع ${delivery.driver_name}`, delivery.pin && 'قول رقم التأكيد للمندوب'].filter(Boolean).join(' · ')}
+              </small>
+            )}
           </span>
           {delivery.pin ? (
             <span className="shrink-0 rounded-2xl bg-white px-3 py-1.5 text-center text-[#005931]">

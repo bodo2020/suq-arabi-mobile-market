@@ -145,7 +145,7 @@ const GROUP_ROUTE_PHASE_META: Record<string, { label: string; description: strin
   },
   arrived_customer: {
     label: 'المندوب وصل',
-    description: 'المندوب وصل لموقع التسليم. جهّز كود الاستلام.',
+    description: 'المندوب وصل لعنوانك.',
     className: 'border-emerald-100 bg-emerald-50 text-emerald-800',
   },
   delivered: {

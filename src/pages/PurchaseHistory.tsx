@@ -130,7 +130,7 @@ const GROUP_ROUTE_PHASE_META: Record<string, { label: string; description: strin
   collecting_pickups: { label: 'المندوب بيجمع طلبك', description: 'المندوب بيمر على المتاجر بالترتيب قبل ما يتحرك ليك.', className: 'border-violet-100 bg-violet-50 text-violet-800' },
   all_pickups_collected: { label: 'تم استلام كل الطلبات', description: 'كل نقاط الاستلام خلصت والمندوب جاهز يتحرك لعنوانك.', className: 'border-indigo-100 bg-indigo-50 text-indigo-800' },
   on_the_way: { label: 'المندوب في الطريق إليك', description: 'تم جمع طلبك من كل المتاجر والمندوب متجه لعنوانك.', className: 'border-indigo-100 bg-indigo-50 text-indigo-800' },
-  arrived_customer: { label: 'المندوب وصل', description: 'المندوب وصل لموقع التسليم. جهّز كود الاستلام.', className: 'border-emerald-100 bg-emerald-50 text-emerald-800' },
+  arrived_customer: { label: 'المندوب وصل', description: 'المندوب وصل لعنوانك.', className: 'border-emerald-100 bg-emerald-50 text-emerald-800' },
   delivered: { label: 'تم التسليم', description: 'تم توصيل الطلب المجمع بنجاح.', className: 'border-green-100 bg-green-50 text-green-800' },
   delivery_issue: { label: 'في مشكلة في رحلة التوصيل', description: 'فريق التشغيل بيتابع الرحلة وهنحدث الحالة أول ما المشكلة تتحل.', className: 'border-red-100 bg-red-50 text-red-800' },
   return_to_branch: { label: 'الرحلة راجعة للفرع', description: 'فريق التشغيل بيتابع الطلب وهنوضح الخطوة الجاية فورًا.', className: 'border-amber-100 bg-amber-50 text-amber-800' },
