@@ -172,7 +172,7 @@ const confidenceLabel = (confidence: string) => {
 const stageLabel = (stage: string) => {
   if (stage === 'received') return 'تم استلام الطلب';
   if (stage === 'in_fulfillment') return 'الطلب تحت التجهيز';
-  if (stage === 'ready') return 'الطلب جاهز للمندوب';
+  if (stage === 'ready') return 'الطلب جاهز';
   if (stage === 'dispatched') return 'الطلب خرج للتوصيل';
   if (stage === 'arrived') return 'المندوب وصل';
   return null;
@@ -291,7 +291,7 @@ const OrderEtaPanel = ({ eta, detailed = false }: OrderEtaPanelProps) => {
               </p>
             )}
             <p className="mt-1 text-[11px] leading-5 opacity-70">
-              الموعد بيتحدث تلقائيًا حسب تقدم التجهيز، ضغط الفرع، توفر المندوب والطريق.
+              الموعد بيتحدث تلقائيًا حسب تقدم التجهيز، ضغط الفرع والطريق.
             </p>
           </div>
         </div>

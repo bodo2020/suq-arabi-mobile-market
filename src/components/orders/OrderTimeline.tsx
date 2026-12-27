@@ -77,14 +77,6 @@ const DeliveryPinCard = ({ orderId }: { orderId: string }) => {
     refetchOnWindowFocus: true,
   });
 
-  if (pinQuery.isLoading) {
-    return (
-      <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-center text-sm font-semibold text-emerald-800">
-        جاري تحميل كود تأكيد الاستلام…
-      </div>
-    );
-  }
-
   if (pinQuery.isError) {
     return (
       <button
