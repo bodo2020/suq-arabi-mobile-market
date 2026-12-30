@@ -172,12 +172,12 @@ export default function DeliveryMap({ value, onChange, onAddressResolved, autoLo
       callback.current({ lat: center.lat, lng: center.lng });
     });
     // Keep the same point under the pin when the map's box changes size (sheet, keyboard).
-    const observer = new ResizeObserver(() => instance.invalidateSize({ pan: true, animate: false }));
-    observer.observe(element.current);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => instance.invalidateSize({ pan: true, animate: false }));
+    observer?.observe(element.current);
     setReady(true);
     return () => {
       alive.current = false; locateRequest.current++; stopRefine.current();
-      observer.disconnect(); instance.remove(); map.current = null; me.current = null; meCircle.current = null;
+      observer?.disconnect(); instance.remove(); map.current = null; me.current = null; meCircle.current = null;
     };
   }, []);
 
