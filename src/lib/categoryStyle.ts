@@ -65,6 +65,7 @@ const CATEGORY_ART: Record<string, string> = {
   '3bd140d2-5eff-4d74-b17b-90d361bf9b40': 'restaurants',
   'e729c713-f821-443b-bfaa-ca695e224441': 'pharmacy',
   'd1bd6fc9-ce4c-466a-898e-8296a925876e': 'beauty',
+  '1649b75a-ea0c-449d-bb74-f9f49e029491': 'misc',
 };
 
 export function categoryArt(categoryId: string): string | null {
