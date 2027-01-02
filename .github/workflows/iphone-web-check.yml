@@ -1,0 +1,64 @@
+# Temporary: open the live shop in real iOS Safari (simulator) and report what it shows. Removed after use.
+name: iphone-web-check
+on:
+  push:
+    branches: [claude/project-thread-u48cwg]
+    paths: [.github/workflows/iphone-web-check.yml]
+jobs:
+  safari:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - name: Boot iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; r=sorted(k for k in d if "iOS" in k)[-1]; print([x for x in d[r] if x["name"].startswith("iPhone")][0]["udid"]); print(r, file=sys.stderr)')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Open like a customer
+        run: |
+          xcrun simctl openurl "$UDID" https://shop.super-marko.workers.dev/
+          for t in 20 40 90; do
+            sleep $([ $t = 20 ] && echo 20 || ([ $t = 40 ] && echo 20 || echo 50))
+            xcrun simctl io "$UDID" screenshot s.png
+            sips -Z 700 -s format jpeg -s formatOptions 45 s.png --out s.jpg >/dev/null
+            echo "SCREENSHOT-BEGIN open-$t"; base64 -i s.jpg; echo "SCREENSHOT-END"
+          done
+      - name: Inspect the page with safaridriver
+        run: |
+          sudo safaridriver --enable
+          safaridriver --port 4444 > driver.log 2>&1 &
+          sleep 3
+          cat > check.py <<'PY'
+          import json, os, time, urllib.request
+          def call(method, path, body=None):
+              req = urllib.request.Request('http://127.0.0.1:4444' + path, method=method,
+                  data=None if body is None else json.dumps(body).encode(), headers={'content-type': 'application/json'})
+              try:
+                  return json.load(urllib.request.urlopen(req, timeout=120))['value']
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(e.read().decode())
+          sid = call('POST', '/session', {'capabilities': {'alwaysMatch': {'browserName': 'safari', 'platformName': 'iOS',
+                'safari:useSimulator': True, 'safari:deviceUDID': os.environ['UDID']}}})['sessionId']
+          state = """return JSON.stringify({url: location.href, ua: navigator.userAgent, root: document.getElementById('root').childNodes.length,
+              bootGreen: !!document.getElementById('boot-green'), bg: getComputedStyle(document.body).backgroundColor,
+              text: document.body.innerText.slice(0, 400), intro: !!document.querySelector('.brand-intro'),
+              res: performance.getEntriesByType('resource').map(r => r.name.split('?')[0].slice(-60) + ' ' + Math.round(r.duration) + 'ms ' + (r.responseStatus || '')).slice(0, 40)})"""
+          try:
+              call('POST', f'/session/{sid}/url', {'url': 'https://shop.super-marko.workers.dev/'})
+              for wait in (5, 20):
+                  time.sleep(wait)
+                  print('STATE', call('POST', f'/session/{sid}/execute/sync', {'script': state, 'args': []}))
+              call('POST', f'/session/{sid}/execute/sync', {'script': "sessionStorage.setItem('e','[]')", 'args': []})
+              # Re-run the app with an error recorder: load its script again into a clean copy of the page.
+              rerun = """const done = arguments[arguments.length - 1]; const errs = [];
+                  fetch('/').then(r => r.text()).then(html => {
+                    const rec = '<script>window.__e=[];addEventListener("error",e=>__e.push(String(e.message||(e.target&&e.target.src))),true);addEventListener("unhandledrejection",e=>__e.push("rejection "+String(e.reason&&e.reason.stack||e.reason)));const ce=console.error;console.error=(...a)=>{__e.push(a.map(x=>String(x&&x.stack||x)).join(" "));ce(...a)}<\\/script>';
+                    document.open(); document.write(html.replace('<head>', '<head>' + rec)); document.close();
+                    setTimeout(() => done(JSON.stringify({errors: window.__e, root: document.getElementById('root').childNodes.length, text: document.body.innerText.slice(0, 300)})), 15000);
+                  });"""
+              print('RERUN', call('POST', f'/session/{sid}/execute/async', {'script': rerun, 'args': []}))
+          finally:
+              call('DELETE', f'/session/{sid}')
+          PY
+          python3 check.py || { cat driver.log; exit 1; }
