@@ -17,7 +17,10 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
       - name: Open like a customer
         run: |
-          xcrun simctl openurl "$UDID" https://shop.super-marko.workers.dev/
+          sleep 90
+          xcrun simctl launch "$UDID" com.apple.mobilesafari || true
+          sleep 30
+          for i in 1 2 3 4 5; do xcrun simctl openurl "$UDID" https://shop.super-marko.workers.dev/ && break; sleep 40; done
           for t in 20 40 90; do
             sleep $([ $t = 20 ] && echo 20 || ([ $t = 40 ] && echo 20 || echo 50))
             xcrun simctl io "$UDID" screenshot s.png
@@ -25,6 +28,7 @@ jobs:
             echo "SCREENSHOT-BEGIN open-$t"; base64 -i s.jpg; echo "SCREENSHOT-END"
           done
       - name: Inspect the page with safaridriver
+        if: always()
         run: |
           sudo safaridriver --enable
           safaridriver --port 4444 > driver.log 2>&1 &
