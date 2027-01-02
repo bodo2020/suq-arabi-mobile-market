@@ -168,6 +168,43 @@
       })();
     </script>
     <div id="root"></div>
+    <!--
+      If the app never appears (its files did not arrive, or an old phone could not run them) the customer used to
+      be left on a plain green screen. Show what to do instead, with the phone version and the first error, so that
+      a screenshot of it tells what failed. Plain old JavaScript on purpose: it must run where the app cannot.
+    -->
+    <script>
+      (function () {
+        var box, firstError = '', root = document.getElementById('root');
+        function ready() { return root.childNodes.length > 0 || (window.__markoGetApp && window.__markoGetApp.active); }
+        function show() {
+          if (box || ready()) return;
+          var ios = /OS (\d+)[_.](\d+)/.exec(navigator.userAgent || '');
+          box = document.createElement('div');
+          box.id = 'marko-boot-problem';
+          box.setAttribute('role', 'alert');
+          box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:#005931;color:#fff;text-align:center;padding:30vh 24px 24px;font-family:-apple-system,system-ui,Tahoma,Arial,sans-serif';
+          box.innerHTML = '<p style="font-size:20px;font-weight:700;margin:0 0 8px">الصفحة اتأخرت في التحميل</p>'
+            + '<p style="font-size:15px;line-height:1.7;margin:0 0 18px">اتأكد من النت وجرّب تاني. لو فضلت كده ابعتلنا صورة للشاشة دي.</p>'
+            + '<button type="button" style="background:#FFC120;color:#00331c;border:0;border-radius:14px;padding:13px 30px;font-size:16px;font-weight:700">حاول تاني</button>'
+            + '<p dir="ltr" style="font-size:11px;opacity:.7;margin-top:22px;word-break:break-all"></p>';
+          box.getElementsByTagName('button')[0].onclick = function () { location.reload(); };
+          box.getElementsByTagName('p')[2].textContent = (ios ? 'iOS ' + ios[1] + '.' + ios[2] : '') + ' ' + firstError;
+          document.body.appendChild(box);
+          var timer = setInterval(function () {
+            if (!ready()) return;
+            clearInterval(timer);
+            document.body.removeChild(box);
+          }, 500);
+        }
+        window.addEventListener('error', function (event) {
+          var el = event.target;
+          if (el && el.tagName === 'SCRIPT' && el.type === 'module') { firstError = firstError || 'app file did not load'; show(); return; }
+          if (event.message) { firstError = firstError || String(event.message).slice(0, 160); setTimeout(show, 3000); }
+        }, true);
+        setTimeout(show, 15000);
+      })();
+    </script>
     <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
     <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
     <script type="module" src="/src/main.tsx"></script>
